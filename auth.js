@@ -72,6 +72,12 @@ document.addEventListener('DOMContentLoaded', function() {
   if (!nav) { return; }
   if (window.location.pathname.includes('admin')) { return; }
   var playersLink = nav.querySelector('a[href="players.html"]');
+  if (playersLink && !nav.querySelector('a[href="rules.html"]')) {
+    var rulesLink = document.createElement('a');
+    rulesLink.href = 'rules.html';
+    rulesLink.textContent = 'Rules';
+    playersLink.insertAdjacentElement('afterend', rulesLink);
+  }
   if (playersLink) {
     if (!nav.querySelector('a[href="shirt-builder.html"]')) {
       var shirtLink = document.createElement('a');
