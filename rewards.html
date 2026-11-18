@@ -324,7 +324,7 @@
         var note = '<p class="rw-note">' + tournaments.length + (tournaments.length === 1 ? ' tournament' : ' tournaments') + ' in this window.</p>';
         document.getElementById('rwTable').innerHTML = note + renderTable(result, profiles);
         document.getElementById('rwAdj').innerHTML = renderAdjustments(adjustments, profiles);
-      }
+        fillAdjSelect(result.rows, profiles);      }
 
       function pickSeason(id) {
         currentSeason = seasons.filter(function(s) { return String(s.id) === String(id); })[0] || null;
@@ -345,13 +345,30 @@
             (s.is_active ? '' : '<button class="cancel-btn" onclick="makeActive()">Make current</button>') +
             '<button class="cancel-btn" onclick="deleteSeason()">Delete season</button></div>';
           h += '<h4>Award extra points</h4><p class="edit-hint">Use a negative number to take points off.</p>' +
-            '<div class="rw-form"><input id="adjPlayer" list="adjPlayers" placeholder="Player username" autocomplete="off" />' +
+'<div class="rw-form"><select id="adjSelect" onchange="onAdjSelect()"><option value="">Choose player...</option></select>' +
+            '<input id="adjPlayer" list="adjPlayers" placeholder="Other player username" autocomplete="off" style="display:none;" />' +
             '<datalist id="adjPlayers">' + Object.keys(playerOptions).sort().map(function(u) { return '<option value="' + esc(u) + '"></option>'; }).join('') + '</datalist>' +
             '<input id="adjPoints" type="number" step="0.5" placeholder="Points" style="max-width:110px;" />' +
             '<input id="adjReason" placeholder="Reason, e.g. Most 180s - Cup 3" />' +
             '<button class="save-btn" onclick="addAdjustment()">Award</button></div>';
         }
         return h + '</div></details>';
+      }
+
+      function fillAdjSelect(rows, profiles) {
+        var sel = document.getElementById('adjSelect');
+        if (!sel) { return; }
+        var people = rows.map(function(r) { return { id: r.id, name: playerName(profiles, r.id) }; });
+        people.sort(function(a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+        var html = '<option value="">Choose player...</option>';
+        people.forEach(function(p) { html += '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; });
+        html += '<option value="__other">Someone else (not in the table yet)...</option>';
+        sel.innerHTML = html;
+      }
+
+      function onAdjSelect() {
+        var v = document.getElementById('adjSelect').value;
+        document.getElementById('adjPlayer').style.display = v === '__other' ? '' : 'none';
       }
 
       async function createSeason() {
@@ -400,8 +417,9 @@
         var uname = document.getElementById('adjPlayer').value.trim().toLowerCase();
         var pts = parseFloat(document.getElementById('adjPoints').value);
         var reason = document.getElementById('adjReason').value.trim();
-        var pid = playerOptions[uname];
-        if (!pid) { alert('Pick a player from the list (type their username).'); return; }
+        var sel = document.getElementById('adjSelect').value;
+        var pid = (sel && sel !== '__other') ? sel : playerOptions[uname];
+        if (!pid) { alert('Choose a player.'); return; }
         if (isNaN(pts) || pts === 0) { alert('Enter the number of points.'); return; }
         if (!reason) { alert('Enter a reason so players can see why.'); return; }
         var r = await sbClient.from('reward_adjustments').insert([{ season_id: currentSeason.id, player_id: pid, points: pts, reason: reason }]);
