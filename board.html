@@ -83,6 +83,36 @@
       .legs-row { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; margin: 14px 0; }
       .legs-row label { display: flex; flex-direction: column; gap: 6px; font-weight: bold; }
       .legs-row select { font-size: 1.6em; padding: 8px 14px; }
+      .sc-info { text-align: center; color: #767676; font-size: 0.9em; margin: 6px 0; }
+      .sc-players { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .sc-p { color: #111111; background: #ffffff; border: 3px solid #e6e6e6; border-radius: 16px; padding: 12px; text-align: center; }
+      .sc-p.active { border-color: #4dd88a; background: #f1fff7; }
+      .sc-name { font-weight: bold; font-size: 1.15em; }
+      .sc-dot { color: #1b7a3a; font-size: 0.8em; }
+      .sc-legs { font-size: 0.9em; color: #767676; }
+      .sc-rem { font-size: 3.8em; font-weight: bold; line-height: 1.05; }
+      .sc-sub { font-size: 0.85em; color: #767676; }
+      .sc-entry { margin-top: 10px; }
+      .sc-display { display: flex; justify-content: space-between; align-items: center; background: #111111; color: #ffffff; border-radius: 12px; padding: 10px 16px; }
+      .sc-who { font-size: 1em; }
+      .sc-in { font-size: 2.2em; font-weight: bold; }
+      .sc-msg { min-height: 20px; color: #b3261e; font-size: 0.9em; text-align: center; margin: 4px 0; }
+      .sc-quick { display: flex; gap: 6px; margin-bottom: 8px; }
+      .sc-q { flex: 1; background: #f0f0f0; border: none; border-radius: 10px; padding: 12px 0; font-size: 1em; cursor: pointer; font-family: Arial, sans-serif; }
+      .sc-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .sc-k { background: #f6f6f6; border: 2px solid #e0e0e0; border-radius: 14px; padding: 13px 0; font-size: 1.5em; font-weight: bold; cursor: pointer; font-family: Arial, sans-serif; color: #111111; }
+      .sc-k:active { background: #e0e0e0; }
+      .sc-k.go { background: #4dd88a; border-color: #4dd88a; color: #0a2a18; font-size: 1.2em; }
+      .sc-k.alt { background: #ececec; }
+      .sc-tools { display: flex; gap: 8px; }
+      .sc-tools .btn { margin-top: 12px; padding: 14px; font-size: 0.95em; }
+      .sc-panel { color: #111111; background: #ffffff; border: 2px solid #e6e6e6; border-radius: 16px; padding: 16px; margin-top: 10px; text-align: center; }
+      .sc-lab { font-size: 0.85em; color: #767676; margin: 12px 0 6px; }
+      .sc-opts { display: flex; gap: 10px; justify-content: center; }
+      .sc-opt { min-width: 64px; background: #f6f6f6; border: 2px solid #e0e0e0; border-radius: 12px; padding: 14px 0; font-size: 1.3em; cursor: pointer; font-family: Arial, sans-serif; color: #111111; }
+      .sc-opt.sel { background: #111111; color: #ffffff; border-color: #111111; }
+      .sc-opt.big { padding: 22px 0; min-width: 80px; font-size: 1.6em; }
+      .sc-stats td, .sc-stats th { text-align: center; }
     </style>
   </head>
   <body>
@@ -321,7 +351,7 @@
         var myMatch = matches.filter(function(m) { return m.status === 'live' && m.board_number === boardNumber; })[0];
         if (myMatch) {
           if (screenMode === 'match' && shownMatchId === myMatch.id) { return; }
-          screenMode = 'match'; shownMatchId = myMatch.id; renderMatch(myMatch); return;
+          screenMode = 'match'; shownMatchId = myMatch.id; startScorer(myMatch); return;
         }
         shownMatchId = null;
         if (session.status === 'matches' && !drillsPending()) { screenMode = 'waitmatch'; renderWaitMatch(); tryClaim(); return; }
@@ -548,6 +578,279 @@
         var r = await sbClient.from('academy_live_matches').update({ status: 'queued', board_number: null }).eq('id', id).eq('status', 'live');
         if (r.error) { alert('Error: ' + r.error.message); return; }
         shownMatchId = null; screenMode = 'boot';
+        loadAll();
+      }
+
+      /* ---------- Darts scorer ---------- */
+      var sc = null;
+      var BAD_VISITS = [179, 178, 176, 175, 173, 172, 169, 166, 163];
+
+      function checkable(r) { return r >= 2 && r <= 170 && VALID_CHECKOUTS.indexOf(r) > -1; }
+
+      async function startScorer(m) {
+        sc = { m: m, legs: [], visits: [], input: '', pending: null, busy: false, msg: '' };
+        setScreen(headerHtml() + '<div class="panel center"><p class="muted">Loading match...</p></div>');
+        var res = await Promise.all([
+          sbClient.from('academy_live_legs').select('*').eq('match_id', m.id).order('leg_number'),
+          sbClient.from('academy_live_visits').select('*').eq('match_id', m.id).order('id')
+        ]);
+        if (res[0].error || res[1].error) { alert('Could not load the match: ' + ((res[0].error || res[1].error).message)); return; }
+        sc.legs = res[0].data || [];
+        sc.visits = res[1].data || [];
+        scRender();
+      }
+
+      function scOther(id) { return id === sc.m.player1_id ? sc.m.player2_id : sc.m.player1_id; }
+      function scWins(pid) { return sc.legs.filter(function(l) { return l.winner_id === pid; }).length; }
+      function scCurLeg() { var l = sc.legs[sc.legs.length - 1]; return (l && !l.winner_id) ? l : null; }
+      function scLegVisits(leg) { return sc.visits.filter(function(v) { return v.leg_id === leg.id; }); }
+      function scRemaining(pid, leg) {
+        var left = sc.m.start_score;
+        scLegVisits(leg).forEach(function(v) { if (v.player_id === pid && !v.is_bust) { left -= v.score; } });
+        return left;
+      }
+      function scTurn(leg) { return scLegVisits(leg).length % 2 === 0 ? leg.starter_id : scOther(leg.starter_id); }
+      function scDecided() {
+        var w = sc.m.legs_to_win;
+        return scWins(sc.m.player1_id) >= w || scWins(sc.m.player2_id) >= w;
+      }
+      function scStats(pid) {
+        var vs = sc.visits.filter(function(v) { return v.player_id === pid; });
+        var pts = 0, darts = 0, dbl = 0, co = 0, hi = 0, c180 = 0, c171 = 0, hiCo = 0, co100 = 0, lastScore = null;
+        vs.forEach(function(v) {
+          pts += v.is_bust ? 0 : v.score; darts += v.darts_used;
+          dbl += v.darts_at_double || 0;
+          if (v.is_checkout) { co++; if (v.score > hiCo) { hiCo = v.score; } if (v.score >= 100) { co100++; } }
+          if (!v.is_bust) {
+            if (v.score > hi) { hi = v.score; }
+            if (v.score === 180) { c180++; }
+            if (v.score >= 171 && v.score <= 180) { c171++; }
+          }
+          lastScore = v.is_bust ? 'Bust' : v.score;
+        });
+        var breaks = sc.legs.filter(function(l) { return l.winner_id === pid && l.starter_id !== pid; }).length;
+        return {
+          avg: darts ? Math.round(pts / darts * 3 * 100) / 100 : 0,
+          checkouts: co, double_darts: dbl, checkout_pct: dbl ? Math.round(co / dbl * 1000) / 10 : 0,
+          highest_visit: hi, count_180: c180, count_171_plus: c171, highest_checkout: hiCo, checkouts_100_plus: co100,
+          breaks_of_throw: breaks, legs_won: scWins(pid), darts: darts, points: pts, last: lastScore
+        };
+      }
+
+      function scRender() {
+        if (!sc) { return; }
+        var m = sc.m;
+        var n1 = esc(mPlayer(m.player1_id)); var n2 = esc(mPlayer(m.player2_id));
+        var info = 'Round ' + m.round + ' · First to ' + m.legs_to_win + ' · ' + m.start_score;
+        if (!sc.legs.length) {
+          setScreen(headerHtml() + '<div class="panel center"><div class="muted">' + info + '</div>' +
+            '<div class="vs"><div class="vp">' + n1 + '</div><div class="vsv">v</div><div class="vp">' + n2 + '</div></div>' +
+            '<h2>Throw for the bull</h2><p class="muted">Who won the bull? They throw first in leg 1 and in the deciding leg.</p>' +
+            '<div class="legs-row"><button class="btn go" style="width:auto;padding:20px 40px;" onclick="scBull(\'' + m.player1_id + '\')">' + n1 + '</button>' +
+            '<button class="btn go" style="width:auto;padding:20px 40px;" onclick="scBull(\'' + m.player2_id + '\')">' + n2 + '</button></div>' +
+            '<button class="btn ghost" onclick="scManual()">Enter result manually instead</button></div>');
+          return;
+        }
+        if (scDecided()) { scRenderDone(); return; }
+        var leg = scCurLeg();
+        if (!leg) { scNextLeg(); return; }
+        var turn = scTurn(leg);
+        var cards = [m.player1_id, m.player2_id].map(function(pid) {
+          var st = scStats(pid);
+          var rem = scRemaining(pid, leg);
+          return '<div class="sc-p' + (pid === turn ? ' active' : '') + '">' +
+            '<div class="sc-name">' + esc(mPlayer(pid)) + (leg.starter_id === pid ? ' <span class="sc-dot" title="Threw first in this leg">●</span>' : '') + '</div>' +
+            '<div class="sc-legs">Legs ' + scWins(pid) + '</div>' +
+            '<div class="sc-rem">' + rem + '</div>' +
+            '<div class="sc-sub">Avg ' + st.avg.toFixed(1) + ' · Last ' + (st.last == null ? '-' : st.last) + '</div></div>';
+        }).join('');
+        var body = '';
+        if (sc.pending) { body = scPendingHtml(leg, turn); }
+        else {
+          var quick = [26, 41, 45, 60, 81, 85, 100].map(function(q) { return '<button class="sc-q" onclick="scQuick(' + q + ')">' + q + '</button>'; }).join('');
+          var keys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function(d) { return '<button class="sc-k" onclick="scDigit(' + d + ')">' + d + '</button>'; }).join('') +
+            '<button class="sc-k alt" onclick="scBack()">⌫</button><button class="sc-k" onclick="scDigit(0)">0</button><button class="sc-k go" onclick="scSubmit()">Score</button>';
+          body = '<div class="sc-entry"><div class="sc-display"><span class="sc-who">' + esc(mPlayer(turn)) + '</span><span id="scInput" class="sc-in">' + (sc.input === '' ? '0' : sc.input) + '</span></div>' +
+            '<div class="sc-msg" id="scMsg">' + esc(sc.msg || '') + '</div>' +
+            '<div class="sc-quick">' + quick + '</div><div class="sc-pad">' + keys + '</div></div>';
+        }
+        var tools = '<div class="sc-tools"><button class="btn ghost" onclick="scUndo()">Edit last score</button>' +
+          '<button class="btn ghost" onclick="scBustBtn()">Bust</button>' +
+          '<button class="btn ghost" onclick="scManual()">Enter result manually</button></div>';
+        setScreen(headerHtml() + '<div class="sc"><div class="sc-info">' + info + ' · Leg ' + leg.leg_number + '</div><div class="sc-players">' + cards + '</div>' + body + tools + '</div>');
+      }
+
+      function scPendingHtml(leg, turn) {
+        var p = sc.pending; var nm = esc(mPlayer(turn));
+        var sel = function(group, vals, cur) {
+          return vals.map(function(v) { return '<button class="sc-opt' + (v === cur ? ' sel' : '') + '" onclick="scSet(\'' + group + '\',' + v + ')">' + v + '</button>'; }).join('');
+        };
+        if (p.type === 'checkout') {
+          return '<div class="sc-panel"><h3>' + nm + ' checks out ' + p.score + '</h3>' +
+            '<div class="sc-lab">Darts used</div><div class="sc-opts">' + sel('darts', [1, 2, 3], p.darts) + '</div>' +
+            '<div class="sc-lab">Darts at a double (including the winning dart)</div><div class="sc-opts">' + sel('dbl', [1, 2, 3], p.dbl) + '</div>' +
+            '<button class="btn hit" onclick="scConfirmCheckout()">Confirm checkout</button><button class="btn ghost" onclick="scCancel()">Cancel</button></div>';
+        }
+        if (p.type === 'bust') {
+          return '<div class="sc-panel"><h3>Bust</h3><p class="muted">' + nm + ' scores 0 and stays on ' + scRemaining(turn, leg) + '.</p>' +
+            (checkable(scRemaining(turn, leg)) ? '<div class="sc-lab">Darts at a double</div><div class="sc-opts">' + sel('dbl', [0, 1, 2, 3], p.dbl) + '</div>' : '') +
+            '<button class="btn go" onclick="scConfirmBust()">Confirm bust</button><button class="btn ghost" onclick="scCancel()">Cancel</button></div>';
+        }
+        return '<div class="sc-panel"><h3>' + nm + ' scored ' + p.score + '</h3><div class="sc-lab">Darts thrown at a double</div><div class="sc-opts">' +
+          [0, 1, 2, 3].map(function(v) { return '<button class="sc-opt big" onclick="scDouble(' + v + ')">' + v + '</button>'; }).join('') +
+          '</div><button class="btn ghost" onclick="scCancel()">Cancel</button></div>';
+      }
+
+      function scMsg(t) { sc.msg = t; var e = $('scMsg'); if (e) { e.textContent = t; } }
+      function scShowInput() { var e = $('scInput'); if (e) { e.textContent = sc.input === '' ? '0' : sc.input; } }
+      function scDigit(d) { if (sc.busy || sc.pending) { return; } if (sc.input.length >= 3) { return; } sc.input = (sc.input === '0' ? '' : sc.input) + d; scMsg(''); scShowInput(); }
+      function scBack() { if (sc.pending) { return; } sc.input = sc.input.slice(0, -1); scMsg(''); scShowInput(); }
+      function scQuick(q) { if (sc.pending) { return; } sc.input = String(q); scMsg(''); scShowInput(); }
+      function scCancel() { sc.pending = null; sc.input = ''; scRender(); }
+      function scSet(group, v) { if (!sc.pending) { return; } if (group === 'darts') { sc.pending.darts = v; } else { sc.pending.dbl = v; } scRender(); }
+
+      function scSubmit() {
+        if (sc.busy || sc.pending) { return; }
+        var leg = scCurLeg(); if (!leg) { return; }
+        var turn = scTurn(leg);
+        var n = sc.input === '' ? 0 : parseInt(sc.input, 10);
+        if (isNaN(n) || n < 0 || n > 180) { scMsg('Enter a score between 0 and 180.'); return; }
+        if (BAD_VISITS.indexOf(n) > -1) { scMsg(n + ' cannot be scored with three darts.'); return; }
+        var rem = scRemaining(turn, leg); var after = rem - n;
+        if (n === rem && checkable(rem)) { sc.pending = { type: 'checkout', score: n, darts: 3, dbl: 1 }; scRender(); return; }
+        if (after < 0 || after === 1 || n === rem) { sc.pending = { type: 'bust', score: 0, dbl: 0 }; scRender(); return; }
+        if (checkable(rem)) { sc.pending = { type: 'double', score: n }; scRender(); return; }
+        scSave({ player_id: turn, score: n, is_bust: false, darts_at_double: 0, is_checkout: false, darts_used: 3 });
+      }
+
+      function scBustBtn() {
+        if (sc.busy || sc.pending) { return; }
+        sc.pending = { type: 'bust', score: 0, dbl: 0 }; scRender();
+      }
+      function scDouble(v) {
+        var leg = scCurLeg(); var turn = scTurn(leg); var n = sc.pending.score;
+        scSave({ player_id: turn, score: n, is_bust: false, darts_at_double: v, is_checkout: false, darts_used: 3 });
+      }
+      function scConfirmBust() {
+        var leg = scCurLeg(); var turn = scTurn(leg);
+        scSave({ player_id: turn, score: 0, is_bust: true, darts_at_double: sc.pending.dbl || 0, is_checkout: false, darts_used: 3 });
+      }
+      function scConfirmCheckout() {
+        var leg = scCurLeg(); var turn = scTurn(leg); var p = sc.pending;
+        if (p.dbl > p.darts) { alert('Darts at a double cannot be more than darts used.'); return; }
+        scSave({ player_id: turn, score: p.score, is_bust: false, darts_at_double: p.dbl, is_checkout: true, darts_used: p.darts });
+      }
+
+      async function scSave(v) {
+        if (sc.busy) { return; }
+        sc.busy = true;
+        try {
+          var leg = scCurLeg();
+          v.leg_id = leg.id; v.match_id = sc.m.id; v.visit_number = scLegVisits(leg).length + 1;
+          var r = await sbClient.from('academy_live_visits').insert(v).select().single();
+          if (r.error) { alert('Error saving score: ' + r.error.message); sc.busy = false; return; }
+          sc.visits.push(r.data);
+          sc.pending = null; sc.input = ''; sc.msg = '';
+          if (v.is_checkout) {
+            var lr = await sbClient.from('academy_live_legs').update({ winner_id: v.player_id }).eq('id', leg.id);
+            if (lr.error) { alert('Error saving leg: ' + lr.error.message); }
+            leg.winner_id = v.player_id;
+            await scSyncLegs();
+          }
+        } catch (e) { alert('Error: ' + e.message); }
+        sc.busy = false;
+        scRender();
+      }
+
+      async function scSyncLegs() {
+        await sbClient.from('academy_live_matches').update({ p1_legs: scWins(sc.m.player1_id), p2_legs: scWins(sc.m.player2_id) }).eq('id', sc.m.id);
+      }
+
+      async function scBull(pid) {
+        if (sc.busy) { return; }
+        sc.busy = true;
+        var r = await sbClient.from('academy_live_legs').insert({ match_id: sc.m.id, leg_number: 1, starter_id: pid }).select().single();
+        sc.busy = false;
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        sc.legs.push(r.data);
+        scRender();
+      }
+
+      async function scNextLeg() {
+        if (sc.busy) { return; }
+        sc.busy = true;
+        var first = sc.legs[0].starter_id;
+        var num = sc.legs.length + 1;
+        var starter = num % 2 === 1 ? first : scOther(first);
+        var r = await sbClient.from('academy_live_legs').insert({ match_id: sc.m.id, leg_number: num, starter_id: starter }).select().single();
+        sc.busy = false;
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        sc.legs.push(r.data);
+        scRender();
+      }
+
+      async function scUndo() {
+        if (sc.busy) { return; }
+        if (sc.pending) { sc.pending = null; sc.input = ''; scRender(); return; }
+        if (!sc.visits.length) { alert('There is no score to edit yet.'); return; }
+        var last = sc.visits[sc.visits.length - 1];
+        var who = mPlayer(last.player_id);
+        if (!confirm('Delete the last score (' + who + ': ' + (last.is_bust ? 'bust' : last.score) + ') so it can be entered again?')) { return; }
+        sc.busy = true;
+        var r = await sbClient.from('academy_live_visits').delete().eq('id', last.id);
+        if (r.error) { alert('Error: ' + r.error.message); sc.busy = false; return; }
+        sc.visits.pop();
+        var leg = sc.legs.filter(function(l) { return l.id === last.leg_id; })[0];
+        if (leg && leg.winner_id) {
+          await sbClient.from('academy_live_legs').update({ winner_id: null }).eq('id', leg.id);
+          leg.winner_id = null;
+        }
+        // drop any later empty legs
+        while (sc.legs.length && sc.legs[sc.legs.length - 1].id !== last.leg_id && !scLegVisits(sc.legs[sc.legs.length - 1]).length) {
+          var gone = sc.legs.pop();
+          await sbClient.from('academy_live_legs').delete().eq('id', gone.id);
+        }
+        await scSyncLegs();
+        sc.pending = null; sc.input = ''; sc.msg = '';
+        sc.busy = false;
+        scRender();
+      }
+
+      function scManual() {
+        if (!confirm('Enter the final result by hand instead of using the scorer?')) { return; }
+        screenMode = 'match'; renderMatch(sc.m);
+      }
+
+      function scRenderDone() {
+        var m = sc.m;
+        var w1 = scWins(m.player1_id); var w2 = scWins(m.player2_id);
+        var winner = w1 > w2 ? m.player1_id : m.player2_id;
+        var s1 = scStats(m.player1_id); var s2 = scStats(m.player2_id);
+        var row = function(label, a, b) { return '<tr><td>' + a + '</td><th>' + label + '</th><td>' + b + '</td></tr>'; };
+        setScreen(headerHtml() + '<div class="panel center"><div class="trophy">🏆</div><h2>' + esc(mPlayer(winner)) + ' wins ' + Math.max(w1, w2) + '-' + Math.min(w1, w2) + '</h2>' +
+          '<table class="res sc-stats"><tr><th>' + esc(mPlayer(m.player1_id)) + '</th><th></th><th>' + esc(mPlayer(m.player2_id)) + '</th></tr>' +
+          row('Legs', w1, w2) + row('Average', s1.avg.toFixed(2), s2.avg.toFixed(2)) +
+          row('Checkout %', s1.checkout_pct + '% (' + s1.checkouts + '/' + s1.double_darts + ')', s2.checkout_pct + '% (' + s2.checkouts + '/' + s2.double_darts + ')') +
+          row('Highest visit', s1.highest_visit, s2.highest_visit) + row('171+', s1.count_171_plus, s2.count_171_plus) +
+          row('100+ checkouts', s1.checkouts_100_plus, s2.checkouts_100_plus) + row('Breaks of throw', s1.breaks_of_throw, s2.breaks_of_throw) +
+          '</table><button class="btn hit" onclick="scFinish()">Confirm result</button>' +
+          '<button class="btn ghost" onclick="scUndo()">Edit last score</button></div>');
+      }
+
+      async function scFinish() {
+        if (sc.busy) { return; }
+        sc.busy = true;
+        var m = sc.m;
+        var w1 = scWins(m.player1_id); var w2 = scWins(m.player2_id);
+        var s1 = scStats(m.player1_id); var s2 = scStats(m.player2_id);
+        delete s1.last; delete s2.last;
+        var r = await sbClient.from('academy_live_matches').update({
+          p1_legs: w1, p2_legs: w2, winner_id: w1 > w2 ? m.player1_id : m.player2_id,
+          p1_stats: s1, p2_stats: s2, status: 'completed', finished_at: new Date().toISOString()
+        }).eq('id', m.id).eq('status', 'live');
+        sc.busy = false;
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        sc = null; shownMatchId = null; screenMode = 'boot';
         loadAll();
       }
 
