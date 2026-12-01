@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Session | Pinnacle Darts Academy</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="auth.js?t=999999"></script>
+    <style>
+      * { box-sizing: border-box; }
+      :root {
+        --pd-bg-dark: #0a0a0a;
+        --pd-surface: #ffffff;
+        --pd-text-dark: #111111;
+        --pd-text-muted: #767676;
+        --pd-text-light: #ffffff;
+        --pd-text-light-muted: #8a8a8a;
+        --pd-border: #ececec;
+        --pd-border-strong: #dcdcdc;
+        --pd-radius-card: 14px;
+        --pd-radius-btn: 9px;
+        --pd-shadow-card: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.05);
+      }
+      body { margin: 0; font-family: Arial, sans-serif; background-color: var(--pd-bg-dark); color: var(--pd-text-light); }
+      header { background-color: var(--pd-bg-dark); padding: 18px 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px; position: sticky; top: 0; z-index: 500; }
+      header .brand { display: flex; align-items: center; gap: 10px; }
+      header img { height: 34px; width: 34px; border-radius: 9px; background: #ffffff; padding: 2px; }
+      header .brand-name { color: var(--pd-text-light); font-weight: 600; font-size: 15px; letter-spacing: 0.2px; }
+      .hamburger { display: block; background: none; border: none; color: var(--pd-text-light); font-size: 1.6em; cursor: pointer; padding: 0; line-height: 1; }
+      nav { display: none; position: absolute; top: 100%; left: 0; right: 0; background-color: var(--pd-bg-dark); z-index: 500; flex-direction: column; box-shadow: 0 4px 8px rgba(0,0,0,0.2); }
+      nav.open { display: flex; }
+      nav a { color: var(--pd-text-light); text-decoration: none; font-size: 1em; padding: 14px 24px; border-bottom: 1px solid #222222; }
+      nav a:hover { background-color: #1a1a1a; }
+      nav .btn-switch, nav .btn-login, nav .btn-logout { display: block; width: 100%; box-sizing: border-box; text-align: left; border: none; border-bottom: 1px solid #222222; border-radius: 0; padding: 14px 24px; font-size: 1em; margin: 0; color: var(--pd-text-light); background: none; cursor: pointer; font-family: Arial, sans-serif; }
+      nav .btn-switch:hover, nav .btn-login:hover, nav .btn-logout:hover { background-color: #1a1a1a; }
+      nav .btn-username { display: block; padding: 14px 24px; border-bottom: 1px solid #222222; color: var(--pd-text-light); font-size: 0.9em; }
+      .hero { position: relative; padding: 8px 28px 30px; overflow: hidden; }
+      .hero-watermark { position: fixed; bottom: -120px; right: -80px; height: 520px; width: 520px; object-fit: contain; opacity: 0.15; pointer-events: none; z-index: 0; }
+      .hero-kicker { position: relative; font-size: 12px; font-weight: bold; letter-spacing: 1.5px; color: var(--pd-text-light-muted); margin-bottom: 10px; text-transform: uppercase; }
+      .hero-title { position: relative; font-size: 26px; font-weight: bold; color: var(--pd-text-light); line-height: 1.25; margin: 0; max-width: 460px; }
+      main { padding: 8px 28px 40px; max-width: 900px; margin: 0 auto; position: relative; z-index: 1; }
+      .back-link { display: inline-block; margin-bottom: 20px; color: var(--pd-text-light-muted); text-decoration: none; font-size: 0.9em; }
+      .back-link:hover { color: var(--pd-text-light); }
+      .viewing-select label { font-weight: bold; font-size: 0.85em; display: block; margin-bottom: 8px; color: var(--pd-text-light-muted); }
+      .viewing-select select { padding: 10px 14px; border: 1px solid var(--pd-border-strong); border-radius: var(--pd-radius-btn); font-size: 1em; background-color: var(--pd-surface); color: var(--pd-text-dark); font-family: Arial, sans-serif; }
+      .title-row { display: flex; align-items: center; gap: 10px; margin: 20px 0 14px; }
+      .title-row h2 { margin: 0; font-size: 16px; font-weight: bold; color: var(--pd-text-light); }
+      .pencil-btn { background: none; border: none; cursor: pointer; font-size: 1em; color: var(--pd-text-light-muted); padding: 2px 4px; }
+      .pencil-btn:hover { color: var(--pd-text-light); }
+      .content-box { background-color: var(--pd-surface); border-radius: var(--pd-radius-card); box-shadow: var(--pd-shadow-card); padding: 28px; color: var(--pd-text-dark); }
+      .content-box p, .content-text { color: #333333; line-height: 1.7; white-space: pre-wrap; margin: 0; }
+      .edit-textarea { width: 100%; min-height: 400px; padding: 14px; border: 1px solid var(--pd-border-strong); border-radius: var(--pd-radius-btn); font-size: 1em; font-family: Arial, sans-serif; line-height: 1.6; resize: vertical; color: var(--pd-text-dark); }
+      .edit-textarea:focus { outline: none; border-color: var(--pd-text-dark); }
+      .edit-actions { margin-top: 12px; display: flex; gap: 8px; }
+      .save-btn { background-color: var(--pd-text-dark); color: #ffffff; border: none; border-radius: var(--pd-radius-btn); padding: 8px 20px; font-size: 0.9em; cursor: pointer; }
+      .save-btn:hover { background-color: #333333; }
+      .cancel-btn { background: none; border: 1px solid var(--pd-border-strong); border-radius: var(--pd-radius-btn); padding: 8px 20px; font-size: 0.9em; cursor: pointer; color: var(--pd-text-dark); }
+      .cancel-btn:hover { background-color: #f5f5f5; }
+      .loading { text-align: center; padding: 40px; color: var(--pd-text-muted); }
+      @media (max-width: 700px) {
+        header { padding: 14px 20px; }
+        .hero { padding: 8px 20px 24px; }
+        .hero-title { font-size: 22px; }
+        .hero-watermark { height: 420px; width: 420px; bottom: -90px; right: -70px; }
+        main { padding: 8px 20px 32px; }
+      }
+          .ls-card { background-color: var(--pd-surface); border-radius: var(--pd-radius-card); box-shadow: var(--pd-shadow-card); padding: 20px; margin-bottom: 16px; color: var(--pd-text-dark); }
+      .ls-card h3 { margin: 0 0 14px; font-size: 1.05em; }
+      .ls-card h4 { margin: 18px 0 8px; font-size: 0.9em; color: #555555; }
+      .ls-card label { display: block; font-size: 0.8em; font-weight: bold; color: #555555; margin: 10px 0 4px; }
+      .ls-card select, .ls-card input[type="text"], .ls-card input[type="number"], .ls-card input[type="date"], .search { width: 100%; padding: 10px; border: 1px solid var(--pd-border-strong); border-radius: var(--pd-radius-btn); font-size: 0.95em; font-family: Arial, sans-serif; background: #ffffff; color: var(--pd-text-dark); }
+      .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+      .chk { display: flex; align-items: center; gap: 8px; font-weight: normal !important; font-size: 0.9em !important; color: #333333 !important; margin: 4px 0 !important; }
+      .chk input { width: auto !important; }
+      .chk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 12px; margin-bottom: 14px; }
+      .hint { color: #767676; font-size: 0.82em; }
+      .msg { padding: 10px 12px; border-radius: 8px; font-size: 0.88em; margin-top: 12px; }
+      .msg.ok { background: #eaf7ee; color: #1b7a3a; }
+      .msg.err { background: #fdecea; color: #c0392b; }
+      .save-btn.sm, .cancel-btn.sm { padding: 6px 12px; font-size: 0.8em; }
+      .save-btn { margin-top: 14px; }
+      .sess-btn { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; background: #fafafa; border: 1px solid var(--pd-border); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; font-family: Arial, sans-serif; color: var(--pd-text-dark); }
+      .sess-btn.open { border-color: #111111; background: #ffffff; }
+      .badge { font-size: 0.7em; font-weight: bold; padding: 3px 10px; border-radius: 20px; background: #eeeeee; text-transform: capitalize; white-space: nowrap; }
+      .badge.st-checkin { background: #fff4d6; color: #8a6200; }
+      .badge.st-drills { background: #e3f0ff; color: #1556a8; }
+      .badge.st-matches { background: #eaf7ee; color: #1b7a3a; }
+      .badge.st-finished, .badge.st-published { background: #eeeeee; color: #555555; }
+      .mh-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+      .mh-top h3 { margin: 0 0 2px; }
+      .mh-status { min-width: 150px; }
+      .mh-status label { margin-top: 0; }
+      .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+      .chip { background: #f0f0f0; border-radius: 20px; padding: 4px 12px; font-size: 0.8em; font-weight: bold; }
+      .settings { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--pd-border); }
+      .count { font-size: 0.95em; margin-bottom: 10px; }
+      .plist { display: flex; flex-direction: column; gap: 6px; }
+      .prow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; background: #fafafa; border-radius: 8px; }
+      .prow.in { background: #f2fbf4; }
+      .att { display: flex; align-items: center; gap: 8px; }
+      .att label { margin: 0; }
+      .att input { width: 64px !important; padding: 6px !important; }
+      .search { margin-bottom: 4px; }
+      .board-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+      .board { border: 1px solid var(--pd-border); border-radius: 10px; padding: 10px 12px; background: #fafafa; min-height: 90px; }
+      .board.st-b-match { background: #f2fbf4; }
+      .board.st-b-drills { background: #eef5ff; }
+      .board-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px; }
+      .badge.st-b-free { background: #eeeeee; }
+      .badge.st-b-drills { background: #e3f0ff; color: #1556a8; }
+      .badge.st-b-match { background: #eaf7ee; color: #1b7a3a; }
+      .bp { font-size: 0.85em; padding: 2px 0; }
+    </style>
+  </head>
+  <body>
+<header>
+  <div class="brand">
+    <img src="logo.png" alt="Pinnacle Darts Logo">
+    <div class="brand-name">Pinnacle Darts Academy</div>
+  </div>
+  <button class="hamburger" onclick="toggleMenu()">☰</button>
+  <nav id="mainNav">
+    <a href="admin.html">Admin</a>
+    <a href="academy.html">Academy</a>
+    <div id="authButtons" style="padding:14px 24px;"></div>
+  </nav>
+</header>
+<div class="hero">
+  <img src="logo-watermark.png" alt="" class="hero-watermark">
+  <div class="hero-kicker">Admin</div>
+  <div class="hero-title">Live Academy Session</div>
+</div>
+    <main>
+      <a href="admin.html" class="back-link">← Back to Admin</a>
+      <div id="lsGuard"><p class="loading">Loading...</p></div>
+      <div id="lsApp" style="display:none;">
+        <div class="ls-card">
+          <h3>Start a new live session</h3>
+          <div class="row">
+            <div><label>Academy group</label><select id="newGroup"></select></div>
+            <div><label>Date</label><input type="date" id="newDate" /></div>
+          </div>
+          <div class="row">
+            <div><label>Starting score</label><select id="newStart"><option value="301">301</option><option value="501" selected>501</option><option value="701">701</option><option value="1001">1001</option></select></div>
+            <div><label>Legs to win (first to)</label><input type="number" id="newLegs" min="1" value="2" /></div>
+            <div><label>Boards available</label><input type="number" id="newBoards" min="1" value="8" /></div>
+          </div>
+          <label>Drills for this session</label>
+          <div id="newDrills" class="chk-grid"></div>
+          <button class="save-btn" onclick="createSession()">Create session</button>
+          <div id="createMsg" class="msg" style="display:none;"></div>
+        </div>
+        <div class="ls-card">
+          <h3>Sessions</h3>
+          <div id="sessionList"></div>
+        </div>
+        <div id="lsManage" style="display:none;">
+          <div class="ls-card" id="manageHead"></div>
+          <div class="ls-card"><h3>Check-in</h3><div id="checkinBox"></div></div>
+          <div class="ls-card"><h3>Boards</h3><div id="boardsBox"></div></div>
+        </div>
+      </div>
+    </main>
+    <script>
+      var STATUS_LABELS = { setup: 'Setup', checkin: 'Check-in', drills: 'Drills', matches: 'Matches', finished: 'Finished', published: 'Published' };
+      var groups = [];
+      var drillsList = [];
+      var cfg = { attitude_default: 2 };
+      var sessionsCache = [];
+      var currentSession = null;
+      var memberCache = [];
+      var attendeeCache = [];
+      var boardCache = [];
+      var boardPlayerCache = [];
+      var rtChannel = null;
+      var pollTimer = null;
+      var refreshTimer = null;
+      var memberSearch = '';
+
+      function $(id) { return document.getElementById(id); }
+      function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function pName(p) { if (!p) { return 'Unknown'; } return p.full_name || p.username || 'Unknown'; }
+      function todayStr() {
+        var d = new Date();
+        var m = d.getMonth() + 1; var day = d.getDate();
+        return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+      }
+      function fmtDate(s) {
+        if (!s) { return ''; }
+        return new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+      function groupName(id) {
+        var g = groups.filter(function(x) { return x.id === id; })[0];
+        return g ? g.name : 'Group ' + id;
+      }
+
+      async function initPage() {
+        var sr = await sbClient.auth.getSession();
+        var session = sr.data.session;
+        if (!session) { $('lsGuard').innerHTML = '<div class="content-box"><p class="loading">Please log in as an admin.</p></div>'; return; }
+        var pr = await sbClient.from('profiles').select('is_admin').eq('id', session.user.id).single();
+        if (!pr.data || !pr.data.is_admin) { $('lsGuard').innerHTML = '<div class="content-box"><p class="loading">Admins only.</p></div>'; return; }
+        $('lsGuard').style.display = 'none';
+        $('lsApp').style.display = 'block';
+        $('newDate').value = todayStr();
+        var results = await Promise.all([
+          sbClient.from('academy_leagues').select('id, name, status').eq('status', 'active').order('name'),
+          sbClient.from('drills').select('id, title').order('title'),
+          sbClient.from('academy_points_config').select('key, value')
+        ]);
+        if (results[0].error || results[2].error) {
+          $('lsGuard').style.display = 'block';
+          $('lsGuard').innerHTML = '<div class="content-box"><p class="loading">Live sessions are not set up yet. Run the database SQL first.</p></div>';
+          $('lsApp').style.display = 'none';
+          return;
+        }
+        groups = results[0].data || [];
+        drillsList = results[1].data || [];
+        (results[2].data || []).forEach(function(c) { cfg[c.key] = Number(c.value); });
+        $('newGroup').innerHTML = '<option value="">Choose group...</option>' + groups.map(function(g) { return '<option value="' + g.id + '">' + esc(g.name) + '</option>'; }).join('');
+        $('newDrills').innerHTML = drillsList.length ? drillsList.map(function(d) {
+          return '<label class="chk"><input type="checkbox" name="newDrill" value="' + d.id + '" /> ' + esc(d.title) + '</label>';
+        }).join('') : '<p class="hint">No drills found.</p>';
+        await loadSessions();
+      }
+
+      async function loadSessions() {
+        var r = await sbClient.from('academy_live_sessions').select('*').order('session_date', { ascending: false }).order('id', { ascending: false }).limit(20);
+        sessionsCache = r.data || [];
+        if (!sessionsCache.length) { $('sessionList').innerHTML = '<p class="hint">No live sessions yet.</p>'; return; }
+        $('sessionList').innerHTML = sessionsCache.map(function(s) {
+          var open = currentSession && currentSession.id === s.id;
+          return '<button class="sess-btn' + (open ? ' open' : '') + '" onclick="openSession(' + s.id + ')"><span><strong>' + esc(groupName(s.academy_league_id)) + '</strong><br><span class="hint">' + fmtDate(s.session_date) + ' · ' + s.start_score + ' · first to ' + s.legs_to_win + '</span></span><span class="badge st-' + s.status + '">' + (STATUS_LABELS[s.status] || s.status) + '</span></button>';
+        }).join('');
+      }
+
+      function showMsg(id, text, ok) {
+        var el = $(id);
+        el.textContent = text;
+        el.className = 'msg ' + (ok ? 'ok' : 'err');
+        el.style.display = text ? 'block' : 'none';
+      }
+
+      async function createSession() {
+        var leagueId = Number($('newGroup').value);
+        var date = $('newDate').value;
+        var start = Number($('newStart').value);
+        var legs = parseInt($('newLegs').value, 10);
+        var boards = parseInt($('newBoards').value, 10);
+        var drillIds = Array.prototype.slice.call(document.querySelectorAll('input[name="newDrill"]:checked')).map(function(c) { return Number(c.value); });
+        if (!leagueId) { showMsg('createMsg', 'Choose an academy group.', false); return; }
+        if (!date) { showMsg('createMsg', 'Choose a date.', false); return; }
+        if (!(legs >= 1)) { showMsg('createMsg', 'Legs to win must be at least 1.', false); return; }
+        if (!(boards >= 1)) { showMsg('createMsg', 'Enter the number of boards.', false); return; }
+        var sr = await sbClient.auth.getSession();
+        var ins = await sbClient.from('academy_live_sessions').insert([{
+          academy_league_id: leagueId, session_date: date, start_score: start, legs_to_win: legs,
+          num_boards: boards, drill_ids: drillIds, status: 'checkin', created_by: sr.data.session.user.id
+        }]).select().single();
+        if (ins.error) { showMsg('createMsg', 'Error: ' + ins.error.message, false); return; }
+        var rows = [];
+        for (var i = 1; i <= boards; i++) { rows.push({ session_id: ins.data.id, board_number: i }); }
+        var br = await sbClient.from('academy_live_boards').insert(rows);
+        if (br.error) { showMsg('createMsg', 'Session created but boards failed: ' + br.error.message, false); return; }
+        showMsg('createMsg', 'Session created. Check players in below.', true);
+        await loadSessions();
+        openSession(ins.data.id);
+      }
+
+      async function openSession(id) {
+        currentSession = sessionsCache.filter(function(s) { return s.id === id; })[0] || null;
+        if (!currentSession) { return; }
+        memberSearch = '';
+        $('lsManage').style.display = 'block';
+        await refreshSession();
+        subscribeSession();
+        loadSessions();
+        $('lsManage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      function subscribeSession() {
+        if (rtChannel) { sbClient.removeChannel(rtChannel); rtChannel = null; }
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        var id = currentSession.id;
+        var ch = sbClient.channel('live-admin-' + id);
+        ['academy_live_attendees', 'academy_live_boards', 'academy_live_board_players', 'academy_live_sessions'].forEach(function(tbl) {
+          var filter = tbl === 'academy_live_sessions' ? 'id=eq.' + id : 'session_id=eq.' + id;
+          ch.on('postgres_changes', { event: '*', schema: 'public', table: tbl, filter: filter }, scheduleRefresh);
+        });
+        ch.subscribe();
+        rtChannel = ch;
+        pollTimer = setInterval(function() { refreshSession(true); }, 20000);
+      }
+
+      function scheduleRefresh() {
+        if (refreshTimer) { clearTimeout(refreshTimer); }
+        refreshTimer = setTimeout(function() { refreshSession(true); }, 400);
+      }
+
+      async function refreshSession(quiet) {
+        if (!currentSession) { return; }
+        var active = document.activeElement;
+        if (quiet && active && active.tagName === 'INPUT' && active.id !== 'memberSearch') { return; }
+        var sid = currentSession.id;
+        var res = await Promise.all([
+          sbClient.from('academy_live_sessions').select('*').eq('id', sid).single(),
+          sbClient.from('academy_league_players').select('player_id, profiles(full_name, username)').eq('academy_league_id', currentSession.academy_league_id),
+          sbClient.from('academy_live_attendees').select('*, profiles(full_name, username)').eq('session_id', sid),
+          sbClient.from('academy_live_boards').select('*').eq('session_id', sid).order('board_number'),
+          sbClient.from('academy_live_board_players').select('*, profiles(full_name, username)').eq('session_id', sid).order('throw_order')
+        ]);
+        if (res[0].data) { currentSession = res[0].data; }
+        memberCache = res[1].data || [];
+        attendeeCache = res[2].data || [];
+        boardCache = res[3].data || [];
+        boardPlayerCache = res[4].data || [];
+        renderManage();
+      }
+
+      function renderManage() {
+        var s = currentSession;
+        var statusOpts = ['checkin', 'drills', 'matches', 'finished'].map(function(k) {
+          return '<option value="' + k + '"' + (s.status === k ? ' selected' : '') + '>' + STATUS_LABELS[k] + '</option>';
+        }).join('');
+        var drillNames = (s.drill_ids || []).map(function(id) {
+          var d = drillsList.filter(function(x) { return x.id === id; })[0];
+          return d ? d.title : '#' + id;
+        });
+        $('manageHead').innerHTML =
+          '<div class="mh-top"><div><h3>' + esc(groupName(s.academy_league_id)) + '</h3><div class="hint">' + fmtDate(s.session_date) + '</div></div>' +
+          '<div class="mh-status"><label>Stage</label><select onchange="setStatus(this.value)">' + statusOpts + '</select></div></div>' +
+          '<div class="chips"><span class="chip">' + s.start_score + '</span><span class="chip">First to ' + s.legs_to_win + '</span><span class="chip">' + s.num_boards + ' boards</span></div>' +
+          '<div class="hint" style="margin-top:8px;">Drills: ' + (drillNames.length ? esc(drillNames.join(', ')) : 'none chosen') + '</div>' +
+          '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;"><button class="cancel-btn" onclick="toggleSettings()">Edit settings</button><button class="cancel-btn" onclick="deleteSession()">Delete session</button></div>' +
+          '<div id="settingsBox" style="display:none;">' + settingsHtml() + '</div>';
+        renderCheckin();
+        renderBoards();
+      }
+
+      function settingsHtml() {
+        var s = currentSession;
+        var scoreOpts = [301, 501, 701, 1001].map(function(v) { return '<option value="' + v + '"' + (s.start_score === v ? ' selected' : '') + '>' + v + '</option>'; }).join('');
+        var drillChecks = drillsList.map(function(d) {
+          var on = (s.drill_ids || []).indexOf(d.id) > -1;
+          return '<label class="chk"><input type="checkbox" name="editDrill" value="' + d.id + '"' + (on ? ' checked' : '') + ' /> ' + esc(d.title) + '</label>';
+        }).join('');
+        return '<div class="settings"><div class="row"><div><label>Starting score</label><select id="editStart">' + scoreOpts + '</select></div>' +
+          '<div><label>Legs to win</label><input id="editLegs" type="number" min="1" value="' + s.legs_to_win + '" /></div>' +
+          '<div><label>Boards</label><input id="editBoards" type="number" min="1" value="' + s.num_boards + '" /></div></div>' +
+          '<label>Drills</label><div class="chk-grid">' + drillChecks + '</div>' +
+          '<button class="save-btn" onclick="saveSettings()">Save settings</button><div id="settingsMsg" class="msg" style="display:none;"></div></div>';
+      }
+
+      function toggleSettings() {
+        var b = $('settingsBox');
+        if (b) { b.style.display = b.style.display === 'none' ? 'block' : 'none'; }
+      }
+
+      async function saveSettings() {
+        var start = Number($('editStart').value);
+        var legs = parseInt($('editLegs').value, 10);
+        var boards = parseInt($('editBoards').value, 10);
+        var drillIds = Array.prototype.slice.call(document.querySelectorAll('input[name="editDrill"]:checked')).map(function(c) { return Number(c.value); });
+        if (!(legs >= 1) || !(boards >= 1)) { showMsg('settingsMsg', 'Legs and boards must be at least 1.', false); return; }
+        var sid = currentSession.id;
+        var existing = boardCache.map(function(b) { return b.board_number; });
+        var maxExisting = existing.length ? Math.max.apply(null, existing) : 0;
+        if (boards < maxExisting) {
+          var inUse = boardPlayerCache.some(function(bp) { return bp.board_number > boards; }) || boardCache.some(function(b) { return b.board_number > boards && b.status !== 'free'; });
+          if (inUse) { showMsg('settingsMsg', 'Players are still on a board you are removing. Move them first.', false); return; }
+          var del = await sbClient.from('academy_live_boards').delete().eq('session_id', sid).gt('board_number', boards);
+          if (del.error) { showMsg('settingsMsg', 'Error: ' + del.error.message, false); return; }
+        } else if (boards > maxExisting) {
+          var rows = [];
+          for (var i = maxExisting + 1; i <= boards; i++) { rows.push({ session_id: sid, board_number: i }); }
+          var add = await sbClient.from('academy_live_boards').insert(rows);
+          if (add.error) { showMsg('settingsMsg', 'Error: ' + add.error.message, false); return; }
+        }
+        var up = await sbClient.from('academy_live_sessions').update({ start_score: start, legs_to_win: legs, num_boards: boards, drill_ids: drillIds }).eq('id', sid);
+        if (up.error) { showMsg('settingsMsg', 'Error: ' + up.error.message, false); return; }
+        await loadSessions();
+        await refreshSession();
+      }
+
+      async function setStatus(status) {
+        var r = await sbClient.from('academy_live_sessions').update({ status: status }).eq('id', currentSession.id);
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        await loadSessions();
+        await refreshSession();
+      }
+
+      async function deleteSession() {
+        if (!confirm('Delete this live session and everything recorded in it? This cannot be undone.')) { return; }
+        var r = await sbClient.from('academy_live_sessions').delete().eq('id', currentSession.id);
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        if (rtChannel) { sbClient.removeChannel(rtChannel); rtChannel = null; }
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        currentSession = null;
+        $('lsManage').style.display = 'none';
+        loadSessions();
+      }
+
+      function renderCheckin() {
+        var attMap = {};
+        attendeeCache.forEach(function(a) { attMap[a.player_id] = a; });
+        var people = {};
+        memberCache.forEach(function(m) { if (m.profiles) { people[m.player_id] = m.profiles; } });
+        attendeeCache.forEach(function(a) { if (!people[a.player_id]) { people[a.player_id] = a.profiles; } });
+        var list = Object.keys(people).map(function(id) { return { id: id, name: pName(people[id]) }; });
+        list.sort(function(a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+        var q = memberSearch.toLowerCase();
+        var inList = list.filter(function(p) { return attMap[p.id]; });
+        var outList = list.filter(function(p) { return !attMap[p.id] && (!q || p.name.toLowerCase().indexOf(q) > -1); });
+        var html = '<div class="count"><strong>' + inList.length + '</strong> checked in of ' + list.length + ' in the group</div>';
+        html += '<input id="memberSearch" class="search" placeholder="Search players to check in..." value="' + esc(memberSearch) + '" oninput="onMemberSearch(this.value)" />';
+        html += '<h4>Not checked in (' + outList.length + ')</h4><div class="plist">';
+        html += outList.length ? outList.map(function(p) {
+          return '<div class="prow"><span>' + esc(p.name) + '</span><button class="save-btn sm" onclick="checkIn(\'' + p.id + '\')">Check in</button></div>';
+        }).join('') : '<p class="hint">Nobody left to check in.</p>';
+        html += '</div><h4>Checked in (' + inList.length + ')</h4><div class="plist">';
+        html += inList.length ? inList.map(function(p) {
+          var a = attMap[p.id];
+          return '<div class="prow in"><span>' + esc(p.name) + '</span><span class="att"><label>Attitude</label><input type="number" value="' + a.attitude_points + '" onchange="saveAttitude(\'' + p.id + '\', this.value)" /><button class="cancel-btn sm" onclick="undoCheckIn(\'' + p.id + '\')">Undo</button></span></div>';
+        }).join('') : '<p class="hint">Nobody checked in yet.</p>';
+        html += '</div>';
+        $('checkinBox').innerHTML = html;
+        var el = $('memberSearch');
+        if (el && memberSearch) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+      }
+
+      function onMemberSearch(v) { memberSearch = v; renderCheckin(); }
+
+      async function checkIn(playerId) {
+        var r = await sbClient.from('academy_live_attendees').insert([{ session_id: currentSession.id, player_id: playerId, attitude_points: cfg.attitude_default != null ? cfg.attitude_default : 2 }]);
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        refreshSession();
+      }
+
+      async function undoCheckIn(playerId) {
+        if (boardPlayerCache.some(function(b) { return b.player_id === playerId; })) {
+          if (!confirm('This player is assigned to a board. Remove them from it and undo check-in?')) { return; }
+          await sbClient.from('academy_live_board_players').delete().eq('session_id', currentSession.id).eq('player_id', playerId);
+        }
+        var r = await sbClient.from('academy_live_attendees').delete().eq('session_id', currentSession.id).eq('player_id', playerId);
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        refreshSession();
+      }
+
+      async function saveAttitude(playerId, value) {
+        var v = parseInt(value, 10);
+        if (isNaN(v)) { return; }
+        var r = await sbClient.from('academy_live_attendees').update({ attitude_points: v }).eq('session_id', currentSession.id).eq('player_id', playerId);
+        if (r.error) { alert('Error: ' + r.error.message); }
+      }
+
+      function renderBoards() {
+        if (!boardCache.length) { $('boardsBox').innerHTML = '<p class="hint">No boards.</p>'; return; }
+        $('boardsBox').innerHTML = '<div class="board-grid">' + boardCache.map(function(b) {
+          var players = boardPlayerCache.filter(function(bp) { return bp.board_number === b.board_number; });
+          var pl = players.length ? players.map(function(bp) { return '<div class="bp">' + esc(pName(bp.profiles)) + (bp.drills_done ? ' ✓' : '') + '</div>'; }).join('') : '<div class="hint">Empty</div>';
+          return '<div class="board st-b-' + b.status + '"><div class="board-top"><strong>Board ' + b.board_number + '</strong><span class="badge st-b-' + b.status + '">' + b.status + '</span></div>' + pl + '</div>';
+        }).join('') + '</div>';
+      }
+
+      function toggleMenu() { $('mainNav').classList.toggle('open'); }
+      window.addEventListener('load', function() { checkAuth(); initPage(); });
+    </script>
+  </body>
+</html>
