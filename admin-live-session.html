@@ -206,7 +206,7 @@
         $('newDate').value = todayStr();
         var results = await Promise.all([
           sbClient.from('academy_leagues').select('id, name, status').eq('status', 'active').order('name'),
-          sbClient.from('drills').select('id, title').order('title'),
+          sbClient.from('drills').select('id, title').or('section.eq.academy,section.eq.both').order('title'),
           sbClient.from('academy_points_config').select('key, value')
         ]);
         if (results[0].error || results[2].error) {
