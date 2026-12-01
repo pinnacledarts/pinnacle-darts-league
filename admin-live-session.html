@@ -441,7 +441,7 @@
         html += '</div><h4>Checked in (' + inList.length + ')</h4><div class="plist">';
         html += inList.length ? inList.map(function(p) {
           var a = attMap[p.id];
-          return '<div class="prow in"><span>' + esc(p.name) + '</span><span class="att"><label>Attitude</label><input type="number" value="' + a.attitude_points + '" onchange="saveAttitude(\'' + p.id + '\', this.value)" /><button class="cancel-btn sm" onclick="undoCheckIn(\'' + p.id + '\')">Undo</button></span></div>';
+          return '<div class="prow in"><span>' + esc(p.name) + '</span><span class="att"><label>Attitude</label><input type="text" inputmode="numeric" value="' + a.attitude_points + '" onchange="saveAttitude(\'' + p.id + '\', this.value)" /><button class="cancel-btn sm" onclick="undoCheckIn(\'' + p.id + '\')">Undo</button></span></div>';
         }).join('') : '<p class="hint">Nobody checked in yet.</p>';
         html += '</div>';
         $('checkinBox').innerHTML = html;
@@ -616,8 +616,8 @@
         var queued = matchCache.filter(function(m) { return m.status === 'queued'; });
         var done = matchCache.filter(function(m) { return m.status === 'completed'; });
         var hasAny = matchCache.length > 0;
-        var html = '<div class="row"><div><label>Matches per player</label><input id="fxK" type="number" min="1" value="' + (box.getAttribute('data-k') || 3) + '" /></div>' +
-          '<div><label>Max catch-up extras</label><input id="fxExtra" type="number" min="0" value="' + (box.getAttribute('data-x') || MAX_EXTRA_DEFAULT) + '" /></div></div>' +
+        var html = '<div class="row"><div><label>Matches per player</label><input id="fxK" type="text" inputmode="numeric" value="' + (box.getAttribute('data-k') || 3) + '" /></div>' +
+          '<div><label>Max catch-up extras</label><input id="fxExtra" type="text" inputmode="numeric" value="' + (box.getAttribute('data-x') || MAX_EXTRA_DEFAULT) + '" /></div></div>' +
           '<button class="save-btn" onclick="previewFixtures()">' + (hasAny ? 'Add more matches' : 'Generate fixtures') + '</button>' +
           '<div class="hint" style="margin-top:8px;">Tablets start taking fixtures when the stage is set to Matches.</div>' +
           '<div id="previewBox">' + previewHtml() + '</div>';
@@ -782,7 +782,7 @@
         var head = '<tr><th>Player</th>' + PUB_COLS.map(function(c) { return '<th>' + c[1] + '</th>'; }).join('') + '<th>Total</th></tr>';
         var body = pubRows.map(function(r, i) {
           return '<tr><td>' + esc(r.name) + (r.notes.length ? '<div class="hint">' + esc(r.notes.join(', ')) + '</div>' : '') + '</td>' +
-            PUB_COLS.map(function(c) { return '<td><input class="pub-in" type="number" value="' + r[c[0]] + '" oninput="pubEdit(' + i + ',\'' + c[0] + '\',this.value)" /></td>'; }).join('') +
+            PUB_COLS.map(function(c) { return '<td><input class="pub-in" type="text" inputmode="numeric" value="' + r[c[0]] + '" oninput="pubEdit(' + i + ',\'' + c[0] + '\',this.value)" /></td>'; }).join('') +
             '<td><strong id="pubTot' + i + '">' + pubTotal(r) + '</strong></td></tr>';
         }).join('');
         box.innerHTML = '<div class="pub-wrap"><table class="pubtab">' + head + body + '</table></div>' +
