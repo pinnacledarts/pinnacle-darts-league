@@ -141,6 +141,7 @@
       var refreshTimer = null;
       var wakeLock = null;
       var screenMode = 'boot';
+      var nameMap = {};
       var matches = [];
       var claiming = false;
       var shownMatchId = null;
@@ -163,10 +164,6 @@
 
       async function init() {
         keepAwake();
-        var sr = await sbClient.auth.getSession();
-        if (!sr.data.session) { setScreen('<div class="panel"><p class="big-msg">Log in as an admin on this tablet first.</p><a class="btn" href="login.html">Log in</a></div>'); return; }
-        var pr = await sbClient.from('profiles').select('is_admin').eq('id', sr.data.session.user.id).single();
-        if (!pr.data || !pr.data.is_admin) { notice('This page is for admins only.'); return; }
         var res = await Promise.all([
           sbClient.from('academy_leagues').select('id, name'),
           sbClient.from('academy_points_config').select('key, value')
@@ -265,17 +262,19 @@
         var sid = session.id;
         var res = await Promise.all([
           sbClient.from('academy_live_sessions').select('*').eq('id', sid).single(),
-          sbClient.from('academy_live_attendees').select('*, profiles(full_name, username)').eq('session_id', sid),
+          sbClient.from('academy_live_attendees').select('*').eq('session_id', sid),
           sbClient.from('academy_live_boards').select('*').eq('session_id', sid).eq('board_number', boardNumber).single(),
-          sbClient.from('academy_live_board_players').select('*, profiles(full_name, username)').eq('session_id', sid).order('throw_order'),
+          sbClient.from('academy_live_board_players').select('*').eq('session_id', sid).order('throw_order'),
           sbClient.from('academy_live_drill_results').select('*').eq('session_id', sid),
-          sbClient.from('academy_live_matches').select('*').eq('session_id', sid)
+          sbClient.from('academy_live_matches').select('*').eq('session_id', sid),
+          sbClient.rpc('live_names', { p_session: sid })
         ]);
         if (res[0].data) { session = res[0].data; }
         if (session.status === 'finished' || session.status === 'published') { stopRealtime(); lsSet('liveSessionId', null); notice('This session has finished.'); return; }
-        attendees = res[1].data || [];
+        (res[6].data || []).forEach(function(p) { nameMap[p.id] = p; });
+        attendees = (res[1].data || []).map(function(a) { a.profiles = nameMap[a.player_id]; return a; });
         boardRow = res[2].data || null;
-        allBoardPlayers = res[3].data || [];
+        allBoardPlayers = (res[3].data || []).map(function(b) { b.profiles = nameMap[b.player_id]; return b; });
         boardPlayers = allBoardPlayers.filter(function(b) { return b.board_number === boardNumber; });
         results = res[4].data || [];
         matches = res[5].data || [];
