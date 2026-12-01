@@ -77,6 +77,12 @@
       .bonus { background: #1a1a1a; border-radius: 14px; padding: 14px 18px; margin: 14px 0; font-size: 1.05em; color: #cccccc; }
       .bonus.gold { background: #3a2f05; color: #f5c518; font-weight: bold; }
       .bonus.green { background: #0f2a1a; color: #4dd88a; font-weight: bold; }
+      .vs { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 22px 0; flex-wrap: wrap; }
+      .vp { font-size: 1.8em; font-weight: bold; }
+      .vsv { color: #767676; font-size: 1.2em; }
+      .legs-row { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; margin: 14px 0; }
+      .legs-row label { display: flex; flex-direction: column; gap: 6px; font-weight: bold; }
+      .legs-row select { font-size: 1.6em; padding: 8px 14px; }
     </style>
   </head>
   <body>
@@ -105,6 +111,9 @@
       var refreshTimer = null;
       var wakeLock = null;
       var screenMode = 'boot';
+      var matches = [];
+      var claiming = false;
+      var shownMatchId = null;
 
       function $(id) { return document.getElementById(id); }
       function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -206,7 +215,7 @@
         stopRealtime();
         var id = session.id;
         var ch = sbClient.channel('board-' + id + '-' + boardNumber);
-        ['academy_live_attendees', 'academy_live_board_players', 'academy_live_drill_results'].forEach(function(t) {
+        ['academy_live_attendees', 'academy_live_board_players', 'academy_live_drill_results', 'academy_live_matches'].forEach(function(t) {
           ch.on('postgres_changes', { event: '*', schema: 'public', table: t, filter: 'session_id=eq.' + id }, scheduleRefresh);
         });
         ch.on('postgres_changes', { event: '*', schema: 'public', table: 'academy_live_sessions', filter: 'id=eq.' + id }, scheduleRefresh);
@@ -229,7 +238,8 @@
           sbClient.from('academy_live_attendees').select('*, profiles(full_name, username)').eq('session_id', sid),
           sbClient.from('academy_live_boards').select('*').eq('session_id', sid).eq('board_number', boardNumber).single(),
           sbClient.from('academy_live_board_players').select('*, profiles(full_name, username)').eq('session_id', sid).order('throw_order'),
-          sbClient.from('academy_live_drill_results').select('*').eq('session_id', sid)
+          sbClient.from('academy_live_drill_results').select('*').eq('session_id', sid),
+          sbClient.from('academy_live_matches').select('*').eq('session_id', sid)
         ]);
         if (res[0].data) { session = res[0].data; }
         if (session.status === 'finished' || session.status === 'published') { stopRealtime(); lsSet('liveSessionId', null); notice('This session has finished.'); return; }
@@ -238,6 +248,7 @@
         allBoardPlayers = res[3].data || [];
         boardPlayers = allBoardPlayers.filter(function(b) { return b.board_number === boardNumber; });
         results = res[4].data || [];
+        matches = res[5].data || [];
         var ids = session.drill_ids || [];
         var loadedIds = drills.map(function(d) { return d.id; });
         var same = ids.length === loadedIds.length && ids.every(function(i) { return loadedIds.indexOf(i) > -1; });
@@ -307,6 +318,13 @@
 
       function render() {
         if (run) { return; }
+        var myMatch = matches.filter(function(m) { return m.status === 'live' && m.board_number === boardNumber; })[0];
+        if (myMatch) {
+          if (screenMode === 'match' && shownMatchId === myMatch.id) { return; }
+          screenMode = 'match'; shownMatchId = myMatch.id; renderMatch(myMatch); return;
+        }
+        shownMatchId = null;
+        if (session.status === 'matches' && !drillsPending()) { screenMode = 'waitmatch'; renderWaitMatch(); tryClaim(); return; }
         var missing = boardPlayers.filter(function(b) { return b.throw_order == null; });
         var ordered = orderedPlayers();
         if (!boardPlayers.length) { screenMode = 'lobby'; renderLobby(); return; }
@@ -465,6 +483,72 @@
           '<button class="btn go" onclick="startRun(' + task.drill.id + ', \'' + task.player.player_id + '\')">Start drill</button>' +
           '<div class="order-list">' + rows + '</div></div>';
         setScreen(html);
+      }
+
+      function drillsPending() {
+        if (!boardPlayers.length || !drills.length) { return false; }
+        if (boardPlayers.some(function(b) { return b.throw_order == null; })) { return false; }
+        return !!nextTask();
+      }
+
+      function mPlayer(id) {
+        var a = attendees.filter(function(x) { return x.player_id === id; })[0];
+        return a ? pName(a.profiles) : 'Player';
+      }
+
+      async function tryClaim() {
+        if (claiming) { return; }
+        if (!matches.some(function(m) { return m.status === 'queued'; })) { return; }
+        claiming = true;
+        try {
+          var r = await sbClient.rpc('claim_next_match', { p_session: session.id, p_board: boardNumber });
+          if (r.error) { console.error(r.error); }
+          else if (r.data && (Array.isArray(r.data) ? r.data.length : r.data.id)) { claiming = false; await loadAll(); return; }
+        } catch (e) { console.error(e); }
+        claiming = false;
+      }
+
+      function renderWaitMatch() {
+        var queued = matches.filter(function(m) { return m.status === 'queued'; }).length;
+        var live = matches.filter(function(m) { return m.status === 'live'; }).length;
+        var done = matches.filter(function(m) { return m.status === 'completed'; }).length;
+        var txt = queued ? 'Finding your next match...' : (live ? 'No more matches waiting. Other boards are still playing.' : (done ? 'All matches are finished. Well played!' : 'Waiting for fixtures from the admin.'));
+        setScreen(headerHtml() + '<div class="panel center"><div class="trophy">🎯</div><h2>Board ' + boardNumber + ' is free</h2><p class="muted">' + txt + '</p>' +
+          '<p class="muted">' + queued + ' in the queue · ' + live + ' playing · ' + done + ' finished</p>' +
+          '<button class="btn ghost" onclick="tryClaim()">Check for next match</button></div>');
+      }
+
+      function renderMatch(m) {
+        var n1 = esc(mPlayer(m.player1_id)); var n2 = esc(mPlayer(m.player2_id));
+        var opts = function(id) { var h = ''; for (var i = 0; i <= m.legs_to_win; i++) { h += '<option value="' + i + '">' + i + '</option>'; } return '<select id="' + id + '">' + h + '</select>'; };
+        setScreen(headerHtml() + '<div class="panel center"><div class="muted">Round ' + m.round + ' · First to ' + m.legs_to_win + ' · ' + m.start_score + '</div>' +
+          '<div class="vs"><div class="vp">' + n1 + '</div><div class="vsv">v</div><div class="vp">' + n2 + '</div></div>' +
+          '<p class="muted">Throw for the bull to decide who starts. The scorer is coming soon, so enter the final legs when the match ends.</p>' +
+          '<div class="legs-row"><label>' + n1 + ' legs ' + opts('mL1') + '</label><label>' + n2 + ' legs ' + opts('mL2') + '</label></div>' +
+          '<button class="btn go" onclick="saveMatchResult(' + m.id + ')">Save result</button>' +
+          '<button class="btn ghost" onclick="returnMatch(' + m.id + ')">Put back in queue</button></div>');
+      }
+
+      async function saveMatchResult(id) {
+        var m = matches.filter(function(x) { return x.id === id; })[0];
+        if (!m) { return; }
+        var a = parseInt($('mL1').value, 10); var b = parseInt($('mL2').value, 10);
+        var w = m.legs_to_win;
+        if (!((a === w && b < w) || (b === w && a < w))) { alert('One player must have exactly ' + w + ' legs and the other fewer.'); return; }
+        var winner = a > b ? m.player1_id : m.player2_id;
+        if (!confirm('Save ' + mPlayer(m.player1_id) + ' ' + a + ' - ' + b + ' ' + mPlayer(m.player2_id) + '?')) { return; }
+        var r = await sbClient.from('academy_live_matches').update({ p1_legs: a, p2_legs: b, winner_id: winner, status: 'completed', finished_at: new Date().toISOString() }).eq('id', id).eq('status', 'live');
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        shownMatchId = null; screenMode = 'boot';
+        loadAll();
+      }
+
+      async function returnMatch(id) {
+        if (!confirm('Put this match back in the queue?')) { return; }
+        var r = await sbClient.from('academy_live_matches').update({ status: 'queued', board_number: null }).eq('id', id).eq('status', 'live');
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        shownMatchId = null; screenMode = 'boot';
+        loadAll();
       }
 
       function renderDone() {
