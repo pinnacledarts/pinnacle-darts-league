@@ -310,13 +310,25 @@
         var missing = boardPlayers.filter(function(b) { return b.throw_order == null; });
         var ordered = orderedPlayers();
         if (!boardPlayers.length) { screenMode = 'lobby'; renderLobby(); return; }
-        if (missing.length && ordered.length) { screenMode = 'wheel'; renderWheel(); return; }
+        if (missing.length && ordered.length) { appendLateArrivals(missing, ordered); return; }
         if (missing.length && !lobbyConfirmed) { screenMode = 'lobby'; renderLobby(); return; }
         if (missing.length) { screenMode = 'wheel'; renderWheel(); return; }
         if (!drills.length) { setScreen(headerHtml() + '<div class="panel"><p class="big-msg">No drills were chosen for this session. Add them in the admin page.</p></div>'); return; }
         var task = nextTask();
         if (task) { screenMode = 'intro'; renderIntro(task); return; }
         screenMode = 'done'; renderDone();
+      }
+      async function appendLateArrivals(missing, ordered) {
+        if (wheelBusy) { return; }
+        wheelBusy = true;
+        var next = ordered[ordered.length - 1].throw_order;
+        var sorted = missing.slice().sort(function(a, b) { return a.id - b.id; });
+        for (var i = 0; i < sorted.length; i++) {
+          next++;
+          await sbClient.from('academy_live_board_players').update({ throw_order: next }).eq('session_id', session.id).eq('player_id', sorted[i].player_id);
+        }
+        wheelBusy = false;
+        loadAll();
       }
 
       function renderLobby() {
@@ -368,18 +380,12 @@
       /* ---------- Wheel ---------- */
       var WHEEL_COLORS = ['#f5c518', '#4dd88a', '#5aa9ff', '#ff7a7a', '#b48cff', '#ffa94d'];
       function renderWheel() {
-        var remaining = boardPlayers.filter(function(b) { return b.throw_order == null; });
-        var ordered = orderedPlayers();
-        if (remaining.length === 1 && !wheelBusy) { autoLast(remaining[0]); return; }
-        var html = headerHtml() + '<div class="panel center"><h2>' + (ordered.length ? 'Who goes next?' : 'Who throws first?') + '</h2>';
+        var html = headerHtml() + '<div class="panel center"><h2>Who does the first drill?</h2>';
         html += '<div class="wheel-wrap"><div class="wheel-pointer">▼</div><canvas id="wheelCanvas" width="360" height="360"></canvas></div>';
         html += '<button class="btn go" id="spinBtn" onclick="spinWheel()">SPIN</button>';
-        if (ordered.length) {
-          html += '<div class="order-list">' + ordered.map(function(b) { return '<div><span class="num">' + b.throw_order + '</span>' + esc(pName(b.profiles)) + '</div>'; }).join('') + '</div>';
-        }
         html += '</div>';
         setScreen(html);
-        drawWheel(remaining);
+        drawWheel(boardPlayers.slice().sort(function(a, b) { return a.id - b.id; }));
       }
       function drawWheel(players) {
         var c = $('wheelCanvas');
@@ -421,12 +427,12 @@
       }
       async function spinWheel() {
         if (wheelBusy) { return; }
-        var remaining = boardPlayers.filter(function(b) { return b.throw_order == null; });
-        if (remaining.length < 2) { return; }
+        var players = boardPlayers.slice().sort(function(a, b) { return a.id - b.id; });
+        if (players.length < 2) { return; }
         wheelBusy = true;
         $('spinBtn').disabled = true;
-        var k = randomIndex(remaining.length);
-        var seg = 360 / remaining.length;
+        var k = randomIndex(players.length);
+        var seg = 360 / players.length;
         var target = 360 * 5 + (360 - (k + 0.5) * seg);
         var c = $('wheelCanvas');
         c.style.transition = 'none';
@@ -435,17 +441,12 @@
         c.style.transition = 'transform 4.5s cubic-bezier(0.12, 0.7, 0.1, 1)';
         c.style.transform = 'rotate(' + target + 'deg)';
         await new Promise(function(res) { setTimeout(res, 4700); });
-        var nextOrder = orderedPlayers().length + 1;
-        var winner = remaining[k];
-        var r = await sbClient.from('academy_live_board_players').update({ throw_order: nextOrder }).eq('session_id', session.id).eq('player_id', winner.player_id);
-        if (r.error) { alert('Error: ' + r.error.message); }
-        wheelBusy = false;
-        await loadAll();
-      }
-      async function autoLast(player) {
-        wheelBusy = true;
-        var nextOrder = orderedPlayers().length + 1;
-        await sbClient.from('academy_live_board_players').update({ throw_order: nextOrder }).eq('session_id', session.id).eq('player_id', player.player_id);
+        var failed = false;
+        for (var i = 0; i < players.length; i++) {
+          var p = players[(k + i) % players.length];
+          var r = await sbClient.from('academy_live_board_players').update({ throw_order: i + 1 }).eq('session_id', session.id).eq('player_id', p.player_id);
+          if (r.error) { failed = true; alert('Error: ' + r.error.message); break; }
+        }
         wheelBusy = false;
         await loadAll();
       }
