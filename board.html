@@ -113,6 +113,15 @@
       .sc-opt.sel { background: #111111; color: #ffffff; border-color: #111111; }
       .sc-opt.big { padding: 22px 0; min-width: 80px; font-size: 1.6em; }
       .sc-stats td, .sc-stats th { text-align: center; }
+      .cele { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; overflow: hidden; background: radial-gradient(circle, rgba(77, 216, 138, 0.35), rgba(0, 0, 0, 0.82)); animation: celeFade 3s ease forwards; }
+      .cele-score { font-size: clamp(90px, 30vw, 260px); font-weight: 900; color: #ffffff; line-height: 1; text-shadow: 0 0 40px #4dd88a, 0 0 90px #4dd88a; animation: celePop 0.8s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+      .cele-sub { font-size: 1.5em; letter-spacing: 3px; text-transform: uppercase; color: #ffe27a; margin-top: 10px; animation: celeUp 0.6s 0.25s both; }
+      .cele-who { font-size: 1.3em; color: #ffffff; margin-top: 8px; animation: celeUp 0.6s 0.4s both; }
+      .conf { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation-name: confFall; animation-timing-function: linear; animation-fill-mode: forwards; }
+      @keyframes celeFade { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+      @keyframes celePop { 0% { transform: scale(0.2) rotate(-8deg); opacity: 0; } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
+      @keyframes celeUp { 0% { transform: translateY(20px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+      @keyframes confFall { 0% { transform: translateY(0) translateX(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(110vh) translateX(var(--dx)) rotate(var(--rot)); opacity: 1; } }
     </style>
   </head>
   <body>
@@ -349,11 +358,16 @@
         if (run) { return; }
         var myMatch = matches.filter(function(m) { return m.status === 'live' && m.board_number === boardNumber; })[0];
         if (myMatch) {
-          if (screenMode === 'match' && shownMatchId === myMatch.id) { return; }
+          if (screenMode === 'match' && shownMatchId === myMatch.id) {
+            if (sc && sc.m.id === myMatch.id && sc.m.marker_id !== myMatch.marker_id) { sc.m.marker_id = myMatch.marker_id; var mk = $('scMarker'); if (mk) { mk.textContent = scMarkerLabel(); } }
+            if (!myMatch.marker_id) { tryMarker(myMatch.id); }
+            return;
+          }
           screenMode = 'match'; shownMatchId = myMatch.id; startScorer(myMatch); return;
         }
         shownMatchId = null;
-        if (session.status === 'matches' && !drillsPending()) { screenMode = 'waitmatch'; renderWaitMatch(); tryClaim(); return; }
+        var earlyFree = session.status === 'drills' && boardDrillsComplete() && matches.some(function(m) { return m.status === 'queued'; });
+        if ((session.status === 'matches' && !drillsPending()) || earlyFree) { screenMode = 'waitmatch'; renderWaitMatch(); tryClaim(); return; }
         var missing = boardPlayers.filter(function(b) { return b.throw_order == null; });
         var ordered = orderedPlayers();
         if (!boardPlayers.length) { screenMode = 'lobby'; renderLobby(); return; }
@@ -514,6 +528,38 @@
         setScreen(html);
       }
 
+      function boardDrillsComplete() {
+        if (!boardPlayers.length || !drills.length) { return false; }
+        if (boardPlayers.some(function(b) { return b.throw_order == null; })) { return false; }
+        return !nextTask();
+      }
+
+      var lastMarkerTry = 0;
+      async function tryMarker(id) {
+        if (Date.now() - lastMarkerTry < 8000) { return; }
+        lastMarkerTry = Date.now();
+        try {
+          var r = await sbClient.rpc('pick_marker', { p_match: id });
+          if (r.data) { loadAll(true); }
+        } catch (e) { console.error(e); }
+      }
+
+      function scMarkerLabel() { return sc && sc.m.marker_id ? 'Marker: ' + mPlayer(sc.m.marker_id) : 'No marker free yet'; }
+
+      function celebrate(score, who) {
+        var old = document.getElementById('cele'); if (old) { old.remove(); }
+        var d = document.createElement('div'); d.id = 'cele'; d.className = 'cele';
+        var colours = ['#4dd88a', '#ffe27a', '#ff6b6b', '#6bb8ff', '#ffffff', '#ff9ff3'];
+        var conf = '';
+        for (var i = 0; i < 70; i++) {
+          conf += '<i class="conf" style="left:' + (Math.random() * 100) + '%;background:' + colours[i % colours.length] + ';animation-delay:' + (Math.random() * 0.6) + 's;animation-duration:' + (1.6 + Math.random() * 1.4) + 's;--rot:' + Math.round(Math.random() * 720 - 360) + 'deg;--dx:' + Math.round(Math.random() * 160 - 80) + 'px"></i>';
+        }
+        d.innerHTML = conf + '<div class="cele-score">' + score + '</div><div class="cele-sub">' + (score === 180 ? 'One hundred and eighty!' : 'Massive score!') + '</div><div class="cele-who">' + esc(who) + '</div>';
+        document.body.appendChild(d);
+        try { if (navigator.vibrate) { navigator.vibrate([120, 60, 120]); } } catch (e) {}
+        setTimeout(function() { if (d.parentNode) { d.remove(); } }, 3000);
+      }
+
       function drillsPending() {
         if (!boardPlayers.length || !drills.length) { return false; }
         if (boardPlayers.some(function(b) { return b.throw_order == null; })) { return false; }
@@ -541,7 +587,7 @@
         var queued = matches.filter(function(m) { return m.status === 'queued'; }).length;
         var live = matches.filter(function(m) { return m.status === 'live'; }).length;
         var done = matches.filter(function(m) { return m.status === 'completed'; }).length;
-        var txt = queued ? 'Finding your next match...' : (live ? 'No more matches waiting. Other boards are still playing.' : (done ? 'All matches are finished. Well played!' : 'Waiting for fixtures from the admin.'));
+        var txt = queued ? 'Waiting for the next match to be ready. Its players may still be on drills or playing.' : (live ? 'No more matches waiting. Other boards are still playing.' : (done ? 'All matches are finished. Well played!' : 'Waiting for fixtures from the admin.'));
         setScreen(headerHtml() + '<div class="panel center"><div class="trophy">🎯</div><h2>Board ' + boardNumber + ' is free</h2><p class="muted">' + txt + '</p>' +
           '<p class="muted">' + queued + ' in the queue · ' + live + ' playing · ' + done + ' finished</p>' +
           '<button class="btn ghost" onclick="tryClaim()">Check for next match</button></div>');
@@ -641,8 +687,9 @@
         var m = sc.m;
         var n1 = esc(mPlayer(m.player1_id)); var n2 = esc(mPlayer(m.player2_id));
         var info = 'Round ' + m.round + ' · First to ' + m.legs_to_win + ' · ' + m.start_score;
+        var mkHtml = ' · <span id="scMarker">' + esc(scMarkerLabel()) + '</span>';
         if (!sc.legs.length) {
-          setScreen(headerHtml() + '<div class="panel center"><div class="muted">' + info + '</div>' +
+          setScreen(headerHtml() + '<div class="panel center"><div class="muted">' + info + mkHtml + '</div>' +
             '<div class="vs"><div class="vp">' + n1 + '</div><div class="vsv">v</div><div class="vp">' + n2 + '</div></div>' +
             '<h2>Throw for the bull</h2><p class="muted">Who won the bull? They throw first in leg 1 and in the deciding leg.</p>' +
             '<div class="legs-row"><button class="btn go" style="width:auto;padding:20px 40px;" onclick="scBull(\'' + m.player1_id + '\')">' + n1 + '</button>' +
@@ -676,7 +723,7 @@
         var tools = '<div class="sc-tools"><button class="btn ghost" onclick="scUndo()">Edit last score</button>' +
           '<button class="btn ghost" onclick="scBustBtn()">Bust</button>' +
           '<button class="btn ghost" onclick="scManual()">Enter result manually</button></div>';
-        setScreen(headerHtml() + '<div class="sc"><div class="sc-info">' + info + ' · Leg ' + leg.leg_number + '</div><div class="sc-players">' + cards + '</div>' + body + tools + '</div>');
+        setScreen(headerHtml() + '<div class="sc"><div class="sc-info">' + info + ' · Leg ' + leg.leg_number + mkHtml + '</div><div class="sc-players">' + cards + '</div>' + body + tools + '</div>');
       }
 
       function scPendingHtml(leg, turn) {
@@ -749,6 +796,7 @@
           var r = await sbClient.from('academy_live_visits').insert(v).select().single();
           if (r.error) { alert('Error saving score: ' + r.error.message); sc.busy = false; return; }
           sc.visits.push(r.data);
+          if (!v.is_bust && !v.is_checkout && v.score >= 171) { celebrate(v.score, mPlayer(v.player_id)); }
           sc.pending = null; sc.input = ''; sc.msg = '';
           if (v.is_checkout) {
             var lr = await sbClient.from('academy_live_legs').update({ winner_id: v.player_id }).eq('id', leg.id);
@@ -862,7 +910,7 @@
             return '<td>' + (r ? r.total_score + ' <button class="mini" onclick="redoResult(' + r.id + ')">Redo</button>' : '-') + '</td>';
           }).join('') + '</tr>';
         }).join('');
-        var waiting = session.status === 'matches' ? 'Matches will appear here.' : 'Waiting for the next stage. The admin will start matches.';
+        var waiting = (session.status === 'matches' || matches.length) ? 'This board will pick up a match automatically when one is ready.' : 'Waiting for fixtures from the admin.';
         setScreen(headerHtml() + '<div class="panel center"><div class="trophy">🏆</div><h2>Drills complete</h2><div class="table-wrap"><table class="res">' + head + body + '</table></div><p class="muted">' + waiting + '</p></div>');
       }
       async function redoResult(id) {
