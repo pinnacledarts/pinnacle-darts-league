@@ -180,7 +180,7 @@ main { padding: 0 20px 32px; }
             </div>
             <div class="form-group">
               <label>Time</label>
-              <input type="time" id="tournamentTime" />
+<input type="time" id="tournamentTime" /></div><div class="form-group"><label>Time Zone (label)</label><select id="tournamentTimezone"><option value="">None</option><option value="UK time">UK time (GMT/BST)</option><option value="CET">CET (Central Europe)</option><option value="ET">ET (US Eastern)</option><option value="CT">CT (US Central)</option><option value="PT">PT (US Pacific)</option><option value="UTC">UTC</option></select>
             </div>
             <div class="form-group">
               <label>Max Players</label>
@@ -277,8 +277,7 @@ main { padding: 0 20px 32px; }
 <div class="form-row">
             <div class="form-group">
               <label>Start Date</label>
-              <input type="date" id="leagueStart" />
-            </div>
+<input type="date" id="leagueStart" /></div><div class="form-group"><label>Time Zone (label)</label><select id="leagueTimezone"><option value="">None</option><option value="UK time">UK time (GMT/BST)</option><option value="CET">CET (Central Europe)</option><option value="ET">ET (US Eastern)</option><option value="CT">CT (US Central)</option><option value="PT">PT (US Pacific)</option><option value="UTC">UTC</option></select>            </div>
             <div class="form-group">
               <label>Matches Per Week</label>
               <select id="leagueMatchesPerWeek">
@@ -1736,7 +1735,7 @@ async function createTournament() {
     name: name,
     date: document.getElementById('tournamentDate').value || null,
     time: document.getElementById('tournamentTime').value || null,
-    format: document.getElementById('tournamentFormat').value,
+    timezone: document.getElementById('tournamentTimezone').value || null,    format: document.getElementById('tournamentFormat').value,
     platform: document.getElementById('tournamentPlatform').value,
     max_players: document.getElementById('tournamentMax').value || null,
     status: 'upcoming',
@@ -1828,6 +1827,7 @@ async function createLeague() {
     name: name,
     season: document.getElementById('leagueSeason').value.trim() || null,
 start_date: document.getElementById('leagueStart').value || null,
+    timezone: document.getElementById('leagueTimezone').value || null,
     matches_per_week: parseInt(document.getElementById('leagueMatchesPerWeek').value) || 1,
     format: document.getElementById('leagueFormat').value,
     platform: document.getElementById('leaguePlatform').value,
