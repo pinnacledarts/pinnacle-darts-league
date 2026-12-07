@@ -285,6 +285,7 @@ allProfiles.forEach(function(p) { profileMapAdmin[p.id] = formatDisplayName(p.fu
           '<div class="form-group"><label>Tournament Name</label><input type="text" id="detName" value="' + (tournamentData.name || '').replace(/"/g, '&quot;') + '" /></div>' +
           '<div class="form-group"><label>Date</label><input type="date" id="detDate" value="' + (tournamentData.date || '') + '" /></div>' +
           '<div class="form-group"><label>Time</label><input type="time" id="detTime" value="' + (tournamentData.time || '') + '" /></div>' +
+                    '<div class="form-group"><label>Time Zone (label)</label>' + tzSelect('detTimezone', tournamentData.timezone) + '</div>' +
           '<div class="form-group"><label>Format</label><select id="detFormat" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:4px;">' +
           '<option value="single_elimination"' + (tournamentData.format === 'single_elimination' ? ' selected' : '') + '>Single Elimination</option>' +
           '<option value="single_elimination_b"' + (tournamentData.format === 'single_elimination_b' ? ' selected' : '') + '>Single Elimination + B Bracket</option>' +
@@ -406,12 +407,17 @@ async function promoteReserveNow(rowId) {
   await loadPlayers();
   buildPlayerChecklist(document.getElementById('playerSearch').value.toLowerCase().trim());
 }
+      function tzSelect(id, current) {
+  var list = [['', 'None'], ['UK time', 'UK time (GMT/BST)'], ['CET', 'CET (Central Europe)'], ['ET', 'ET (US Eastern)'], ['CT', 'CT (US Central)'], ['PT', 'PT (US Pacific)'], ['UTC', 'UTC']];
+  return '<select id="' + id + '" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:4px;">' + list.map(function(o) { return '<option value="' + o[0] + '"' + ((current || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+}
 async function saveTournamentDetails() {
   var noCheckin = document.getElementById('detNoCheckin').checked;
   var update = {
     name: document.getElementById('detName').value.trim(),
     date: document.getElementById('detDate').value || null,
-    time: document.getElementById('detTime').value || null,
+time: document.getElementById('detTime').value || null,
+    timezone: document.getElementById('detTimezone').value || null, 
     format: document.getElementById('detFormat').value,
     platform: document.getElementById('detPlatform').value,
     max_players: document.getElementById('detMax').value || null,
@@ -427,6 +433,7 @@ tournamentData.name = update.name;
 tournamentData.average_split = update.average_split;
 tournamentData.max_players = update.max_players;
 tournamentData.checkin_start = update.checkin_start;
+  tournamentData.timezone = update.timezone;
 tournamentData.checkin_end = update.checkin_end;
 tournamentData.bye_scoreline = update.bye_scoreline;
 var promotedCount = await promoteReserves(parseInt(tournamentId));
