@@ -195,6 +195,7 @@ main { padding: 0 20px 32px; }
           '<div class="form-group"><label>League Name</label><input type="text" id="detName" value="' + (leagueData.name || '').replace(/"/g, '&quot;') + '" /></div>' +
           '<div class="form-group"><label>Season</label><input type="text" id="detSeason" value="' + (leagueData.season || '') + '" /></div>' +
           '<div class="form-group"><label>Start Date</label><input type="date" id="detStart" value="' + (leagueData.start_date || '') + '" /></div>' +
+          '<div class="form-group"><label>Time Zone (label)</label>' + tzSelect('detTimezone', leagueData.timezone) + '</div>' +
 '<div class="form-group"><label>Matches Per Week</label><select id="detMatchesPerWeek" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:4px;">' +
           '<option value="1"' + ((leagueData.matches_per_week || 1) == 1 ? ' selected' : '') + '>1</option>' +
           '<option value="2"' + (leagueData.matches_per_week == 2 ? ' selected' : '') + '>2</option>' +
@@ -270,11 +271,16 @@ main { padding: 0 20px 32px; }
         if (leagueData.playoffs) { loadPlayoffs(); }
         restoreActiveTab();
       }
+      function tzSelect(id, current) {
+  var list = [['', 'None'], ['UK time', 'UK time (GMT/BST)'], ['CET', 'CET (Central Europe)'], ['ET', 'ET (US Eastern)'], ['CT', 'CT (US Central)'], ['PT', 'PT (US Pacific)'], ['UTC', 'UTC']];
+  return '<select id="' + id + '" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:4px;">' + list.map(function(o) { return '<option value="' + o[0] + '"' + ((current || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+}
       async function saveLeagueDetails() {
         var update = {
           name: document.getElementById('detName').value.trim(),
           season: document.getElementById('detSeason').value.trim() || null,
           start_date: document.getElementById('detStart').value || null,
+          timezone: document.getElementById('detTimezone').value || null,
           matches_per_week: parseInt(document.getElementById('detMatchesPerWeek').value),
           format: document.getElementById('detFormat').value,
           platform: document.getElementById('detPlatform').value,
@@ -286,6 +292,7 @@ main { padding: 0 20px 32px; }
         if (result.error) { showMsg('details-error', result.error.message); return; }
         leagueData.name = update.name;
         leagueData.start_date = update.start_date;
+        leagueData.timezone = update.timezone;
         leagueData.matches_per_week = update.matches_per_week;
         leagueData.format = update.format;
         leagueData.playoffs = update.playoffs;
