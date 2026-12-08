@@ -168,7 +168,7 @@ for (var i = 0; i < result.data.length; i++) {
   }
   if (status === 'live') { liveCount++; } else { upcomingCount++; }
   var dateStr = t.date ? new Date(t.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'TBC';
-  var timeStr = t.time ? ' at ' + t.time : '';
+var timeStr = t.time ? ' at ' + t.time + (t.timezone ? ' ' + t.timezone : '') : '';
   var playerCount = playerCounts[parseInt(t.id)] || 0;
   totalPlayersEntered += playerCount;
   var maxStr = t.max_players ? playerCount + ' / ' + t.max_players + ' players' : playerCount + ' players';
