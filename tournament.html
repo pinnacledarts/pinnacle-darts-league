@@ -260,8 +260,14 @@ var timeStr = tournamentData.time ? tournamentData.time + (tournamentData.timezo
           '<div class="info-box"><div class="label">Time</div><div class="value">' + timeStr + '</div></div>' +
           '<div class="info-box"><div class="label">Format</div><div class="value">' + (formatLabels[tournamentData.format] || tournamentData.format || 'TBC') + '</div></div>' +
           '<div class="info-box"><div class="label">Platform</div><div class="value">' + (platformLabels[tournamentData.platform] || tournamentData.platform || 'TBC') + '</div></div>' +
+                    (tournamentData.bye_scoreline ? '<div class="info-box"><div class="label">Match Format</div><div class="value">First to ' + tournamentData.bye_scoreline + '</div></div>' : '') +
+          '<div class="info-box"><div class="label">Entry Fee</div><div class="value">' + (tournamentData.is_paid && parseFloat(tournamentData.entry_fee) > 0 ? '£' + parseFloat(tournamentData.entry_fee).toFixed(2) : 'Free') + '</div></div>' +
+          (tournamentData.average_split ? '<div class="info-box"><div class="label">Cups</div><div class="value">Split into A and B by average</div></div>' : '') +
+          (tournamentData.checkin_start && tournamentData.checkin_end ? '<div class="info-box"><div class="label">Check-in (your local time)</div><div class="value">' + new Date(tournamentData.checkin_start).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' — ' + new Date(tournamentData.checkin_end).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div></div>' : '') +
           (tournamentData.max_players ? '<div class="info-box"><div class="label">Max Players</div><div class="value">' + tournamentData.max_players + '</div></div>' : '') +
           '</div>' +
+          (tournamentData.description ? '<div class="description-box"><p>' + tournamentData.description + '</p></div>' : '') +
+                    ({ single_elimination: 'A straight knockout bracket.', single_elimination_b: 'A knockout bracket, plus a second B bracket.', group_knockout: 'Players are drawn into groups, then the top finishers go through to a knockout bracket.' }[tournamentData.format] ? '<div class="description-box"><p><strong>How it works:</strong> ' + ({ single_elimination: 'A straight knockout bracket.', single_elimination_b: 'A knockout bracket, plus a second B bracket.', group_knockout: 'Players are drawn into groups, then the top finishers go through to a knockout bracket.' })[tournamentData.format] + '</p></div>' : '') +
           (tournamentData.description ? '<div class="description-box"><p>' + tournamentData.description + '</p></div>' : '') +
           '</div>' +
           '<div id="tab-players" class="tab-content"><div id="playersList"><p class="loading">Loading players...</p></div></div>' +
