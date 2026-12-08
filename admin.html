@@ -133,6 +133,7 @@ main { padding: 0 20px 32px; }
 <button class="tab" onclick="showTab('merch', event)">Merch</button>
 <button class="tab" onclick="showTab('credit', event)" id="creditTabBtn">Credit</button>
         <button class="tab" onclick="showTab('news', event)">News</button>
+        <button class="tab" onclick="showTab('partners', event)">Partners</button>
         <button class="btn btn-secondary" id="backupBtn" onclick="downloadFullBackup()" style="margin-left:auto;">Download Backup</button>      </div>
 <!-- TOURNAMENTS TAB -->
       <div id="tab-tournaments" class="tab-content active">
@@ -864,6 +865,27 @@ main { padding: 0 20px 32px; }
   </div>
 </div>
 <!-- NEWS TAB -->
+      <div id="tab-partners" class="tab-content">
+        <div class="card">
+          <h3>Add Partner</h3>
+          <p style="color:#666;font-size:0.9em;margin-top:-8px;">Shown at the bottom of the home page: one main partner, up to two medium, and any number of small.</p>
+          <div class="form-row">
+            <div class="form-group"><label>Title</label><input type="text" id="partnerName" placeholder="e.g. Double Out Designs" /></div>
+            <div class="form-group"><label>Size</label><select id="partnerTier"><option value="main">Main (large)</option><option value="medium">Medium</option><option value="small" selected>Small</option></select></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Website Link</label><input type="text" id="partnerLink" placeholder="https://..." /></div>
+            <div class="form-group"><label>Display order (optional, 1 shows first)</label><input type="text" inputmode="numeric" id="partnerOrder" placeholder="1" /></div>
+          </div>
+          <div class="form-group"><label>Logo</label><input type="file" id="partnerLogoFile" accept="image/*" /></div>
+          <button class="btn btn-primary" onclick="addPartner()">Add Partner</button>
+        </div>
+        <div class="card">
+          <h3>Current Partners</h3>
+          <div id="partnersList"><p class="empty-state">Loading...</p></div>
+        </div>
+      </div>
+
       <div id="tab-news" class="tab-content">
         <div class="card">
           <h3>Add News Article</h3>
@@ -3144,8 +3166,56 @@ var merchOrderResult = await sbClient.from('merch_orders').select('id').eq('paid
         fileInput.value = '';
         loadNews();
       }
+    function partnerEsc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    async function loadPartnersAdmin() {
+      var result = await sbClient.from('partners').select('*').order('sort_order').order('id');
+      var container = document.getElementById('partnersList');
+      if (result.error) { container.innerHTML = '<p class="empty-state">Could not load partners: ' + result.error.message + '</p>'; return; }
+      var data = result.data || [];
+      if (!data.length) { container.innerHTML = '<p class="empty-state">No partners yet</p>'; return; }
+      var labels = { main: 'Main', medium: 'Medium', small: 'Small' };
+      container.innerHTML = data.map(function(p) {
+        return '<div style="display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid #eee;">' +
+          '<img src="' + partnerEsc(p.logo_url) + '" alt="" style="width:80px;height:50px;object-fit:contain;background:#ffffff;border:1px solid #eee;border-radius:6px;" />' +
+          '<div style="flex:1;min-width:0;"><strong>' + partnerEsc(p.name) + '</strong><div style="font-size:0.85em;color:#666;">' + labels[p.tier] + ' · order ' + p.sort_order + (p.link ? ' · ' + partnerEsc(p.link) : '') + '</div></div>' +
+          '<button class="btn-small danger" onclick="deletePartner(' + p.id + ')">Delete</button>' +
+          '</div>';
+      }).join('');
+    }
+    async function addPartner() {
+      var name = document.getElementById('partnerName').value.trim();
+      var tier = document.getElementById('partnerTier').value;
+      var link = document.getElementById('partnerLink').value.trim();
+      var order = parseInt(document.getElementById('partnerOrder').value, 10);
+      var fileInput = document.getElementById('partnerLogoFile');
+      var file = fileInput.files[0];
+      if (!name) { alert('Please enter a title.'); return; }
+      if (!file) { alert('Please select a logo file.'); return; }
+      if (link && !/^https?:\/\//i.test(link)) { link = 'https://' + link; }
+      var existing = await sbClient.from('partners').select('id').eq('tier', tier);
+      var count = existing.data ? existing.data.length : 0;
+      if (tier === 'main' && count >= 1) { alert('There is already a main partner. Delete it first.'); return; }
+      if (tier === 'medium' && count >= 2) { alert('There are already two medium partners. Delete one first.'); return; }
+      var fileExt = file.name.split('.').pop();
+      var fileName = 'partner_' + Date.now() + '.' + fileExt;
+      var uploadResult = await sbClient.storage.from('sponsor-logos').upload(fileName, file);
+      if (uploadResult.error) { alert('Error uploading logo: ' + uploadResult.error.message); return; }
+      var urlData = sbClient.storage.from('sponsor-logos').getPublicUrl(fileName);
+      var result = await sbClient.from('partners').insert([{ name: name, tier: tier, link: link || null, logo_url: urlData.data.publicUrl, sort_order: isNaN(order) ? 0 : order }]);
+      if (result.error) { alert('Error saving partner: ' + result.error.message); return; }
+      document.getElementById('partnerName').value = '';
+      document.getElementById('partnerLink').value = '';
+      document.getElementById('partnerOrder').value = '';
+      fileInput.value = '';
+      loadPartnersAdmin();
+    }
+    async function deletePartner(id) {
+      if (!confirm('Remove this partner from the home page?')) { return; }
+      await sbClient.from('partners').delete().eq('id', id);
+      loadPartnersAdmin();
+    }
     async function loadNews() {
-  var result = await sbClient.from('news').select('*').order('created_at', { ascending: false });
+      var result = await sbClient.from('news').select('*').order('created_at', { ascending: false });
   allNewsData = result.data || [];
   var container = document.getElementById('newsList');
   if (!allNewsData.length) { container.innerHTML = '<p class="empty-state">No news articles yet</p>'; return; }
@@ -3264,7 +3334,8 @@ loadCreditTopUps();
         loadSponsorEnquiries();
         loadDivisionEnquiries();
         loadDivisionSponsorSelect();
-        loadNews();
+        loadPartnersAdmin();
+  loadNews();
       });
     </script>
   </body>
