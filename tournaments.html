@@ -223,7 +223,8 @@ var cardHtml = '<div class="tournament-card' + (t.is_paid ? ' is-paid' : '') + (
     '<div class="meta-row"><i class="ti ti-calendar"></i><strong>Date:</strong> ' + dateStr + timeStr + '</div>' +
     checkinRow +
     '<div class="meta-row"><i class="ti ti-device-gamepad-2"></i><strong>Platform:</strong> ' + (platformLabels[t.platform] || t.platform || 'TBC') + '</div>' +
-    (t.description ? '<p class="desc">' + t.description + '</p>' : '') +
+    (t.bye_scoreline ? '<div class="meta-row"><i class="ti ti-target"></i><strong>Match format:</strong> First to ' + t.bye_scoreline + '</div>' : '') +
+    (t.average_split ? '<div class="meta-row"><i class="ti ti-arrows-split"></i><strong>Cups:</strong> Split into A and B by average</div>' : '') +    (t.description ? '<p class="desc">' + t.description + '</p>' : '') +
     '<div class="meta-row"><i class="ti ti-users"></i><strong>Players:</strong> ' + maxStr + (isFull ? ' — Full' : '') + '</div>' +
     (reserveCount > 0 ? '<div class="meta-row"><i class="ti ti-list"></i><strong>Reserve list:</strong> ' + reserveCount + '</div>' : '') +    '<div class="card-actions">' +
     '<a href="tournament.html?id=' + t.id + '" class="btn-view">View</a>' +
