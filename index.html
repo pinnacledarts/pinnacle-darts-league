@@ -119,7 +119,16 @@
       .see-more a { color: var(--pd-text-light-muted); font-weight: 600; font-size: 14px; text-decoration: none; }
       .see-more a:hover { color: var(--pd-text-light); }
       .terms-link { text-align: center; margin-top: 20px; }
-      .app-dropdown { margin: 10px 0 20px; }
+      .partners-section { margin: 30px 0 10px; }
+      .partners-section h2 { text-align: center; }
+      .partners-main { display: flex; justify-content: center; margin-bottom: 16px; }
+      .partners-medium, .partners-small { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; margin-bottom: 16px; }
+      .partner-card { background-color: var(--pd-surface); border-radius: var(--pd-radius-card); box-shadow: var(--pd-shadow-card); display: flex; align-items: center; justify-content: center; padding: 14px; transition: transform 0.2s ease; }
+      a.partner-card:hover { transform: translateY(-2px); }
+      .partner-card img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+      .partner-main { width: 100%; max-width: 420px; height: 190px; padding: 20px; }
+      .partner-medium { width: 220px; max-width: 46%; height: 110px; }
+      .partner-small { width: 130px; max-width: 30%; height: 70px; padding: 10px; }      .app-dropdown { margin: 10px 0 20px; }
       .app-dropdown summary { list-style: none; cursor: pointer; position: relative; text-align: center; background-color: var(--pd-surface); color: var(--pd-text-dark); border-radius: var(--pd-radius-card); box-shadow: var(--pd-shadow-card); padding: 16px 44px; font-weight: 600; font-size: 14px; }
       .app-dropdown summary::-webkit-details-marker { display: none; }
       .app-dropdown summary i { position: absolute; right: 20px; top: 50%; margin-top: -9px; font-size: 18px; transition: transform 0.2s ease; }
@@ -220,6 +229,11 @@
       <div class="activity-grid" id="activityGrid"></div>
     </div>
 
+    <div class="partners-section">
+      <h2>Our partners</h2>
+      <div id="partnersContentOut"></div>
+    </div>
+
     <div class="closing-cta">
       <h2>Ready to join the league?</h2>
       <p>Create your account and you could be playing your first match this week.</p>
@@ -268,6 +282,11 @@
     </div>
 
     </details>
+
+    <div class="partners-section" id="partnersSection" style="display:none;">
+      <h2>Our partners</h2>
+      <div id="partnersContent"></div>
+    </div>
 
     <p class="terms-link"><a href="terms.html">View Terms & Conditions →</a></p>
   </main>
@@ -408,6 +427,26 @@
         }
       }
 
+      async function loadPartners() {
+        var result = await sbClient.from('partners').select('*').order('sort_order').order('id');
+        var list = result.data || [];
+        if (result.error || !list.length) { return; }
+        function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+        function card(p, cls) {
+          var img = '<img src="' + esc(p.logo_url) + '" alt="' + esc(p.name) + '" loading="lazy" />';
+          if (/^https?:\/\//i.test(p.link || '')) { return '<a class="partner-card ' + cls + '" href="' + esc(p.link) + '" target="_blank" rel="noopener noreferrer" title="' + esc(p.name) + '">' + img + '</a>'; }
+          return '<div class="partner-card ' + cls + '" title="' + esc(p.name) + '">' + img + '</div>';
+        }
+        var main = list.filter(function(p) { return p.tier === 'main'; }).slice(0, 1);
+        var medium = list.filter(function(p) { return p.tier === 'medium'; }).slice(0, 2);
+        var small = list.filter(function(p) { return p.tier === 'small'; });
+        var html = '';
+        if (main.length) { html += '<div class="partners-main">' + card(main[0], 'partner-main') + '</div>'; }
+        if (medium.length) { html += '<div class="partners-medium">' + medium.map(function(p) { return card(p, 'partner-medium'); }).join('') + '</div>'; }
+        if (small.length) { html += '<div class="partners-small">' + small.map(function(p) { return card(p, 'partner-small'); }).join('') + '</div>'; }
+        ['partnersContent', 'partnersContentOut'].forEach(function(id) { var el = document.getElementById(id); if (el) { el.innerHTML = html; el.parentNode.style.display = 'block'; } });
+      }
+
       function toggleMenu() {
         document.getElementById('mainNav').classList.toggle('open');
       }
@@ -418,10 +457,12 @@ window.addEventListener('load', async () => {
         if (session) {
           document.getElementById('loggedInHomeView').style.display = 'block';
           loadNewsPreview();
+          loadPartners();
         } else {
           document.getElementById('siteHeader').style.display = 'none';
           document.getElementById('loggedOutLandingView').style.display = 'block';
           loadLandingActivity();
+          loadPartners();
         }
       });
     </script>
