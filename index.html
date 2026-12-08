@@ -120,9 +120,9 @@
       .see-more a:hover { color: var(--pd-text-light); }
       .terms-link { text-align: center; margin-top: 20px; }
       .app-dropdown { margin: 10px 0 20px; }
-      .app-dropdown summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; background-color: var(--pd-surface); color: var(--pd-text-dark); border-radius: var(--pd-radius-card); box-shadow: var(--pd-shadow-card); padding: 16px 20px; font-weight: 600; font-size: 14px; }
+      .app-dropdown summary { list-style: none; cursor: pointer; position: relative; text-align: center; background-color: var(--pd-surface); color: var(--pd-text-dark); border-radius: var(--pd-radius-card); box-shadow: var(--pd-shadow-card); padding: 16px 44px; font-weight: 600; font-size: 14px; }
       .app-dropdown summary::-webkit-details-marker { display: none; }
-      .app-dropdown summary i { font-size: 18px; transition: transform 0.2s ease; }
+      .app-dropdown summary i { position: absolute; right: 20px; top: 50%; margin-top: -9px; font-size: 18px; transition: transform 0.2s ease; }
       .app-dropdown[open] summary i { transform: rotate(180deg); }
       .app-dropdown[open] summary { margin-bottom: 14px; }      .terms-link a { color: var(--pd-text-light-muted); font-size: 0.9em; text-decoration: none; }
 
