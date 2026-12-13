@@ -206,6 +206,7 @@ main { padding: 0 20px 32px; }
           '</select></div>' +          '<div class="form-group"><label>Format</label><select id="detFormat" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:4px;">' +
           '<option value="round_robin"' + (leagueData.format === 'round_robin' ? ' selected' : '') + '>Round Robin</option>' +
           '<option value="home_away"' + (leagueData.format === 'home_away' ? ' selected' : '') + '>Home & Away</option>' +
+          '<option value="home_away_week"' + (leagueData.format === 'home_away_week' ? ' selected' : '') + '>Home & Away (both legs same week)</option>' +
           '<option value="swiss"' + (leagueData.format === 'swiss' ? ' selected' : '') + '>Swiss System</option>' +
           '</select></div>' +
           '<div class="form-group"><label>Platform</label><select id="detPlatform" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:4px;">' +
@@ -271,7 +272,7 @@ main { padding: 0 20px 32px; }
         if (leagueData.playoffs) { loadPlayoffs(); }
         restoreActiveTab();
       }
-      function tzSelect(id, current) {
+function tzSelect(id, current) {
   var list = [['', 'None'], ['UK time', 'UK time (GMT/BST)'], ['CET', 'CET (Central Europe)'], ['ET', 'ET (US Eastern)'], ['CT', 'CT (US Central)'], ['PT', 'PT (US Pacific)'], ['UTC', 'UTC']];
   return '<select id="' + id + '" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:4px;">' + list.map(function(o) { return '<option value="' + o[0] + '"' + ((current || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
 }
@@ -619,6 +620,11 @@ async function generateFixturesForGroup(players, division) {
         var matchesPerWeek = leagueData.matches_per_week != null ? parseInt(leagueData.matches_per_week) : 1;
         var isUnlimited = matchesPerWeek === 0;
         var rounds = generateRoundRobinRounds(players);
+        if (leagueData.format === 'home_away_week') {
+          rounds = rounds.map(function(round) { return round.concat(round.map(function(pair) { return [pair[1], pair[0]]; })); });
+          isUnlimited = false;
+          matchesPerWeek = 1;
+        }
         if (leagueData.format === 'home_away') {
           var mirrored = rounds.map(function(round) {
             return round.map(function(pair) { return [pair[1], pair[0]]; });
@@ -720,7 +726,7 @@ async function generateFixturesForGroup(players, division) {
       }
 function groupMatchesByWeek(matches) {
         var matchesPerWeek = leagueData.matches_per_week != null ? parseInt(leagueData.matches_per_week) : 1;
-        var isUnlimited = matchesPerWeek === 0;
+        var isUnlimited = matchesPerWeek === 0 && leagueData.format !== 'home_away_week';
         var byGroup = {};
         matches.forEach(function(m) {
           var r = m.round || (isUnlimited ? 'Round 1' : 'Week 1');
