@@ -297,6 +297,7 @@ main { padding: 0 20px 32px; }
               <select id="leagueFormat" onchange="toggleSwissOptions()">
                 <option value="round_robin">Round Robin</option>
                 <option value="home_away">Home & Away</option>
+                <option value="home_away_week">Home & Away (both legs same week)</option>
                 <option value="swiss">Swiss System</option>
               </select>
             </div>
@@ -3290,7 +3291,7 @@ function cancelNewsEdit(id) {
         if (!val) { return '-'; }
         var labels = {
           dartcounter: 'Dartcounter', scolia: 'Scolia', in_person: 'In Person', both: 'Both',
-          round_robin: 'Round Robin', home_away: 'Home & Away', swiss: 'Swiss System',
+          round_robin: 'Round Robin', home_away: 'Home & Away', home_away_week: 'Home & Away (both legs same week)', swiss: 'Swiss System',
           single_elimination: 'Single Elimination', single_elimination_b: 'Single Elim + B Bracket',
           group_knockout: 'Group Stages + Knockout'
         };
