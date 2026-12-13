@@ -113,7 +113,7 @@
           container.innerHTML = '<p class="coming-soon">No completed leagues yet.</p>';
           return;
         }
-        var formatLabels = { round_robin: 'Round Robin', home_away: 'Home & Away', swiss: 'Swiss System' };
+        var formatLabels = { round_robin: 'Round Robin', home_away: 'Home & Away', home_away_week: 'Home & Away (both legs same week)', swiss: 'Swiss System' };
         var platformLabels = { dartcounter: 'Dartcounter', scolia: 'Scolia', in_person: 'In Person', both: 'Both' };
         var cardsHtml = [];
 var allStatuses = await Promise.all(result.data.map(function(l) { return computeLeagueStatus(l); }));
