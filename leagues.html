@@ -168,7 +168,7 @@ var countResult = await sbClient.from('league_players').select('league_id');
             if (row.status === 'completed') { gamesPlayedCounts[lid] = (gamesPlayedCounts[lid] || 0) + 1; }
           });
         }
-        var formatLabels = { round_robin: 'Round Robin', home_away: 'Home & Away', swiss: 'Swiss System' };
+        var formatLabels = { round_robin: 'Round Robin', home_away: 'Home & Away', home_away_week: 'Home & Away (both legs same week)', swiss: 'Swiss System' };
         var platformLabels = { dartcounter: 'Dartcounter', scolia: 'Scolia', in_person: 'In Person', both: 'Both' };
 var cardsHtml = [];
 var myCardsHtml = [];
@@ -190,7 +190,7 @@ var startStr = l.start_date ? new Date(l.start_date).toLocaleDateString('en-GB',
   var endStr = 'TBC';
   if (l.start_date && l.players_per_division) {
     var divSize = parseInt(l.players_per_division);
-    var matchesPerWeek = parseInt(l.matches_per_week) || 1;
+    var matchesPerWeek = l.format === 'home_away_week' ? 1 : (parseInt(l.matches_per_week) || 1);
     var rounds = l.format === 'home_away' ? 2 * (divSize - 1) : (divSize - 1);
     if (l.format === 'swiss' && l.swiss_games) { rounds = parseInt(l.swiss_games); }
     var weeks = Math.ceil(rounds / matchesPerWeek);
@@ -227,7 +227,7 @@ var statusBadge = status === 'live'
   : '<span class="badge badge-upcoming"><i class="ti ti-clock"></i>Upcoming</span>';
 var paidBadge = l.is_paid ? '<span class="badge badge-paid"><i class="ti ti-currency-pound"></i>£' + l.entry_fee + ' entry</span>' : '';
 var naBadge = l.section === 'north_america' ? '<span class="badge badge-na"><i class="ti ti-flag"></i>North America</span>' : '';
-  var matchesPerWeekLabel = l.matches_per_week === 0 ? 'Unlimited' : (l.matches_per_week || 1) + ' per week';
+  var matchesPerWeekLabel = l.format === 'home_away_week' ? '2 per week (home & away)' : (l.matches_per_week === 0 ? 'Unlimited' : (l.matches_per_week || 1) + ' per week');
   var cardHtml = '<div class="league-card' + (l.section === 'north_america' ? ' is-na' : '') + '">' +
     '<div class="badges-row">' + naBadge + statusBadge + paidBadge + '</div>' +
     '<h3>' + l.name + '</h3>' +
